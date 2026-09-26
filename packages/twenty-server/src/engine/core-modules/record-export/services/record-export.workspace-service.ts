@@ -30,6 +30,7 @@ import {
   type UserWorkspaceAuthContext,
 } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { buildUserAuthContext } from 'src/engine/core-modules/auth/utils/build-user-auth-context.util';
+import { UPDATE_LEASE_SCRIPT } from 'src/engine/core-modules/cache-storage/constants/update-lease-script.constant';
 import { CacheStorageService } from 'src/engine/core-modules/cache-storage/services/cache-storage.service';
 import { CacheStorageNamespace } from 'src/engine/core-modules/cache-storage/types/cache-storage-namespace.enum';
 import { FileStorageService } from 'src/engine/core-modules/file-storage/services/file-storage.service';
@@ -39,6 +40,7 @@ import { JwtWrapperService } from 'src/engine/core-modules/jwt/services/jwt-wrap
 import { InjectMessageQueue } from 'src/engine/core-modules/message-queue/decorators/message-queue.decorator';
 import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
 import { MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
+import { computeJobProgressPercentage } from 'src/engine/core-modules/message-queue/utils/compute-job-progress-percentage.util';
 import {
   RECORD_EXPORT_CONNECTION_TTL_MS,
   RECORD_EXPORT_DOWNLOAD_TOKEN_TTL_SECONDS,
@@ -46,7 +48,6 @@ import {
   RECORD_EXPORT_PROGRESS_INTERVAL_MS,
   RECORD_EXPORT_PAGE_SIZE,
 } from 'src/engine/core-modules/record-export/constants/record-export.constants';
-import { UPDATE_RECORD_EXPORT_LEASE_SCRIPT } from 'src/engine/core-modules/record-export/constants/update-record-export-lease-script.constant';
 import { type RecordExportDTO } from 'src/engine/core-modules/record-export/dtos/record-export.dto';
 import { RecordExportException } from 'src/engine/core-modules/record-export/record-export.exception';
 import { type RecordExportColumn } from 'src/engine/core-modules/record-export/types/record-export-column.type';
@@ -248,14 +249,10 @@ export class RecordExportWorkspaceService {
     const update: RecordExportDTO = {
       id: recordExport.id,
       filename: recordExport.filename,
-      progress: progress?.totalRecordCount
-        ? Math.min(
-            99,
-            Math.floor(
-              (100 * progress.processedRecordCount) / progress.totalRecordCount,
-            ),
-          )
-        : 0,
+      progress: computeJobProgressPercentage({
+        processedCount: progress?.processedRecordCount ?? 0,
+        totalCount: progress?.totalRecordCount,
+      }),
       errorMessage: null,
     };
     if (
@@ -454,7 +451,7 @@ export class RecordExportWorkspaceService {
   ): Promise<boolean> {
     return (
       (await this.cacheStorageService.runScript<number>({
-        script: UPDATE_RECORD_EXPORT_LEASE_SCRIPT,
+        script: UPDATE_LEASE_SCRIPT,
         keys: [`{${workspaceId}}:active`],
         args: [JSON.stringify(id), String(ttl)],
       })) === 1
