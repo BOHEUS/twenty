@@ -2524,7 +2524,8 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.ADVANCED_SETTINGS,
     isSensitive: true,
-    description: 'Google map api key for places and map',
+    description:
+      'Google Maps API key for maps and address autocomplete; Places API (New) must be enabled for its project',
     type: ConfigVariableType.STRING,
   })
   @ValidateIf(
