@@ -17,6 +17,7 @@ import { MESSAGING_GMAIL_FULL_SYNC_LIST_CONCURRENCY } from 'src/modules/messagin
 import { MESSAGING_GMAIL_USERS_MESSAGES_LIST_MAX_RESULT } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-users-messages-list-max-result.constant';
 import { GmailGetHistoryService } from 'src/modules/messaging/message-import-manager/drivers/gmail/services/gmail-get-history.service';
 import { GmailMessageListFetchErrorHandler } from 'src/modules/messaging/message-import-manager/drivers/gmail/services/gmail-message-list-fetch-error-handler.service';
+import { type GmailListQuery } from 'src/modules/messaging/message-import-manager/drivers/gmail/types/gmail-list-query.type';
 import { computeGmailFullSyncListQueries } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-gmail-full-sync-list-queries.util';
 import { type GetMessageListsArgs } from 'src/modules/messaging/message-import-manager/types/get-message-lists-args.type';
 import { type GetMessageListsResponse } from 'src/modules/messaging/message-import-manager/types/get-message-lists-response.type';
@@ -61,11 +62,37 @@ export class GmailGetMessageListService {
       );
     }
 
-    const listQueries = computeGmailFullSyncListQueries({
+    const { importListQueries } = computeGmailFullSyncListQueries({
       messageFolders,
       messageFolderImportPolicy: messageChannel.messageFolderImportPolicy,
     });
 
+    const messageExternalIds = await this.listMessageExternalIdsForQueries({
+      gmailClient,
+      connectedAccount,
+      listQueries: importListQueries,
+    });
+
+    return [
+      {
+        messageExternalIds,
+        nextSyncCursor,
+        previousSyncCursor: '',
+        messageExternalIdsToDelete: [],
+        folderId: undefined,
+      },
+    ];
+  }
+
+  private async listMessageExternalIdsForQueries({
+    gmailClient,
+    connectedAccount,
+    listQueries,
+  }: {
+    gmailClient: gmailV1.Gmail;
+    connectedAccount: Pick<ConnectedAccountEntity, 'id'>;
+    listQueries: GmailListQuery[];
+  }): Promise<string[]> {
     const messageExternalIds = new Set<string>();
     const pendingListQueries = [...listQueries];
 
@@ -92,15 +119,7 @@ export class GmailGetMessageListService {
       ),
     );
 
-    return [
-      {
-        messageExternalIds: [...messageExternalIds],
-        nextSyncCursor,
-        previousSyncCursor: '',
-        messageExternalIdsToDelete: [],
-        folderId: undefined,
-      },
-    ];
+    return [...messageExternalIds];
   }
 
   private async listMessageExternalIds({
@@ -110,7 +129,7 @@ export class GmailGetMessageListService {
   }: {
     gmailClient: gmailV1.Gmail;
     connectedAccount: Pick<ConnectedAccountEntity, 'id'>;
-    listQuery: { labelIds?: string[]; searchFilter: string };
+    listQuery: GmailListQuery;
   }): Promise<string[]> {
     const messageExternalIds: string[] = [];
     let pageToken: string | undefined;
@@ -191,11 +210,32 @@ export class GmailGetMessageListService {
     });
 
     if (!isNonEmptyString(messageChannel.syncCursor)) {
-      return this.getMessageListWithoutCursor(
+      const messageLists = await this.getMessageListWithoutCursor(
         connectedAccount,
         messageFolders,
         messageChannel,
       );
+
+      const { mailboxListQuery } = computeGmailFullSyncListQueries({
+        messageFolders,
+        messageFolderImportPolicy: messageChannel.messageFolderImportPolicy,
+      });
+
+      if (!isDefined(mailboxListQuery)) {
+        return messageLists;
+      }
+
+      const mailboxMessageExternalIds =
+        await this.listMessageExternalIdsForQueries({
+          gmailClient,
+          connectedAccount,
+          listQueries: [mailboxListQuery],
+        });
+
+      return messageLists.map((messageList) => ({
+        ...messageList,
+        mailboxMessageExternalIds,
+      }));
     }
 
     const { history, historyId: nextSyncCursor } =

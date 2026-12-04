@@ -4,7 +4,7 @@ import { computeGmailFullSyncListQueries } from 'src/modules/messaging/message-i
 describe('computeGmailFullSyncListQueries', () => {
   describe('SELECTED_FOLDERS policy', () => {
     it('returns no query when no folders are synced', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [{ externalId: 'INBOX', isSynced: false }],
         messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
       });
@@ -13,7 +13,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('lists each selected label by its id, whatever its name', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'Label_1', isSynced: true },
           { externalId: 'Label_2', isSynced: true },
@@ -36,7 +36,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('excludes categories when only INBOX is selected', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'INBOX', isSynced: true },
           { externalId: 'Label_1', isSynced: false },
@@ -52,7 +52,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('keeps categories when a custom label is selected next to INBOX', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'INBOX', isSynced: true },
           { externalId: 'Label_1', isSynced: true },
@@ -73,7 +73,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('lists the whole mailbox once when every folder is synced', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'INBOX', isSynced: true },
           { externalId: 'Label_1', isSynced: true },
@@ -88,7 +88,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('skips synced folders without an external id', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: null, isSynced: true },
           { externalId: 'Label_1', isSynced: true },
@@ -101,7 +101,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('keeps categories when a synced folder has no external id, like the name-based query did', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: null, isSynced: true },
           { externalId: 'INBOX', isSynced: true },
@@ -116,7 +116,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('lists only the child label when a nested child is selected without its parent', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'Label_parent', isSynced: false },
           { externalId: 'Label_child', isSynced: true },
@@ -129,7 +129,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('lists only the parent label when a parent is selected without its children', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'Label_parent', isSynced: true },
           { externalId: 'Label_child', isSynced: false },
@@ -142,7 +142,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('lists skipped levels separately when a parent and grandchild are selected', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'Label_parent', isSynced: true },
           { externalId: 'Label_child', isSynced: false },
@@ -159,7 +159,7 @@ describe('computeGmailFullSyncListQueries', () => {
 
     it('treats STARRED, UNREAD and DRAFT as custom labels that keep categories', () => {
       for (const systemLabelId of ['STARRED', 'UNREAD', 'DRAFT']) {
-        const result = computeGmailFullSyncListQueries({
+        const { importListQueries: result } = computeGmailFullSyncListQueries({
           messageFolders: [
             { externalId: systemLabelId, isSynced: true },
             { externalId: 'INBOX', isSynced: false },
@@ -175,7 +175,7 @@ describe('computeGmailFullSyncListQueries', () => {
     });
 
     it('excludes categories when only SENT and IMPORTANT are selected', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [
           { externalId: 'SENT', isSynced: true },
           { externalId: 'IMPORTANT', isSynced: true },
@@ -197,7 +197,7 @@ describe('computeGmailFullSyncListQueries', () => {
 
   describe('ALL_FOLDERS policy', () => {
     it('lists the whole mailbox once with every default exclusion', () => {
-      const result = computeGmailFullSyncListQueries({
+      const { importListQueries: result } = computeGmailFullSyncListQueries({
         messageFolders: [{ externalId: 'INBOX', isSynced: false }],
         messageFolderImportPolicy: MessageFolderImportPolicy.ALL_FOLDERS,
       });
@@ -212,6 +212,52 @@ describe('computeGmailFullSyncListQueries', () => {
       expect(result[0].searchFilter).toContain('-category:social');
       expect(result[0].searchFilter).toContain('-category:forums');
       expect(result[0].searchFilter).toContain('-category:updates');
+    });
+  });
+
+  describe('mailbox list query', () => {
+    it('lists the mailbox without labels or categories when labels are selected, so archived mail is kept', () => {
+      const { mailboxListQuery } = computeGmailFullSyncListQueries({
+        messageFolders: [
+          { externalId: 'INBOX', isSynced: true },
+          { externalId: 'SENT', isSynced: true },
+          { externalId: 'Label_1', isSynced: false },
+        ],
+        messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
+      });
+
+      expect(mailboxListQuery).toEqual({
+        searchFilter: '-label:trash -label:spam -label:chat',
+      });
+    });
+
+    it('lists the mailbox when no folder is synced', () => {
+      const { mailboxListQuery } = computeGmailFullSyncListQueries({
+        messageFolders: [{ externalId: 'INBOX', isSynced: false }],
+        messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
+      });
+
+      expect(mailboxListQuery).toBeDefined();
+    });
+
+    it('is not needed when the import list already covers the mailbox', () => {
+      for (const { messageFolders, messageFolderImportPolicy } of [
+        {
+          messageFolders: [{ externalId: 'INBOX', isSynced: false }],
+          messageFolderImportPolicy: MessageFolderImportPolicy.ALL_FOLDERS,
+        },
+        {
+          messageFolders: [{ externalId: 'INBOX', isSynced: true }],
+          messageFolderImportPolicy: MessageFolderImportPolicy.SELECTED_FOLDERS,
+        },
+      ]) {
+        expect(
+          computeGmailFullSyncListQueries({
+            messageFolders,
+            messageFolderImportPolicy,
+          }).mailboxListQuery,
+        ).toBeUndefined();
+      }
     });
   });
 });

@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 
-import { isNonEmptyString } from '@sniptt/guards';
 import chunk from 'lodash.chunk';
 import { isDefined } from 'twenty-shared/utils';
 import { In, MoreThanOrEqual, Repository } from 'typeorm';
@@ -34,6 +33,7 @@ import {
 import { MessagingProcessGroupEmailActionsService } from 'src/modules/messaging/message-import-manager/services/messaging-process-group-email-actions.service';
 import { MessageChannelEntity } from 'src/engine/metadata-modules/message-channel/entities/message-channel.entity';
 import { filterMessageExternalIdsToDelete } from 'src/modules/messaging/message-import-manager/utils/filter-message-external-ids-to-delete.util';
+import { isFullSyncMessageLists } from 'src/modules/messaging/message-import-manager/utils/is-full-sync-message-lists.util';
 
 const ONE_WEEK_IN_MILLISECONDS = 7 * 24 * 60 * 60 * 1000;
 
@@ -138,11 +138,10 @@ export class MessagingMessageListFetchService {
             (messageList) => messageList.messageExternalIdsToDelete,
           );
 
-          const isFullSync =
-            messageLists.every(
-              (messageList) =>
-                !isNonEmptyString(messageList.previousSyncCursor),
-            ) && !isNonEmptyString(freshMessageChannel.syncCursor);
+          const isFullSync = isFullSyncMessageLists({
+            messageLists,
+            messageChannel: freshMessageChannel,
+          });
 
           let totalMessagesToImportCount = 0;
 
@@ -216,7 +215,13 @@ export class MessagingMessageListFetchService {
           const fullSyncMessageChannelMessageAssociationsToDelete = isFullSync
             ? await this.computeFullSyncMessageChannelMessageAssociationsToDelete(
                 freshMessageChannel,
-                messageExternalIds,
+                [
+                  ...messageExternalIds,
+                  ...messageLists.flatMap(
+                    (messageList) =>
+                      messageList.mailboxMessageExternalIds ?? [],
+                  ),
+                ],
               )
             : [];
 

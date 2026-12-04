@@ -5,6 +5,7 @@ import { type MessageFolderEntity } from 'src/engine/metadata-modules/message-fo
 import { MESSAGING_GMAIL_DEFAULT_EXCLUDED_LABELS } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-default-excluded-labels.constant';
 import { MESSAGING_GMAIL_EXCLUDED_SYSTEM_LABELS } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-excluded-system-labels.constant';
 import { MESSAGING_GMAIL_FOLDERS_WITH_CATEGORY_EXCLUSIONS } from 'src/modules/messaging/message-import-manager/drivers/gmail/constants/messaging-gmail-folders-with-category-exclusions.constant';
+import { type GmailListQuery } from 'src/modules/messaging/message-import-manager/drivers/gmail/types/gmail-list-query.type';
 import { computeGmailDefaultNotSyncedLabelsSearchFilter } from 'src/modules/messaging/message-import-manager/drivers/gmail/utils/compute-gmail-default-not-synced-labels-search-filter';
 
 export const computeGmailFullSyncListQueries = ({
@@ -13,7 +14,10 @@ export const computeGmailFullSyncListQueries = ({
 }: {
   messageFolders: Pick<MessageFolderEntity, 'externalId' | 'isSynced'>[];
   messageFolderImportPolicy: MessageFolderImportPolicy;
-}): { labelIds?: string[]; searchFilter: string }[] => {
+}): {
+  importListQueries: GmailListQuery[];
+  mailboxListQuery: GmailListQuery | undefined;
+} => {
   const allExclusions = MESSAGING_GMAIL_DEFAULT_EXCLUDED_LABELS.map(
     computeGmailDefaultNotSyncedLabelsSearchFilter,
   ).join(' ');
@@ -30,7 +34,10 @@ export const computeGmailFullSyncListQueries = ({
     messageFolderImportPolicy === MessageFolderImportPolicy.ALL_FOLDERS ||
     areAllFoldersSynced
   ) {
-    return [{ searchFilter: allExclusions }];
+    return {
+      importListQueries: [{ searchFilter: allExclusions }],
+      mailboxListQuery: undefined,
+    };
   }
 
   const syncedFolders = messageFolders.filter((folder) => folder.isSynced);
@@ -50,8 +57,13 @@ export const computeGmailFullSyncListQueries = ({
     ? systemExclusions
     : allExclusions;
 
-  return syncedLabelIds.map((labelId) => ({
-    labelIds: [labelId],
-    searchFilter,
-  }));
+  // Archiving removes the INBOX label, so archived mail drops out of the
+  // label-scoped lists while it still exists in the mailbox.
+  return {
+    importListQueries: syncedLabelIds.map((labelId) => ({
+      labelIds: [labelId],
+      searchFilter,
+    })),
+    mailboxListQuery: { searchFilter: systemExclusions },
+  };
 };
