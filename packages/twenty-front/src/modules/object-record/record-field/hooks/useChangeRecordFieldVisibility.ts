@@ -77,7 +77,7 @@ export const useChangeRecordFieldVisibility = (
         isVisible: shouldShowFieldMetadataItem,
       };
 
-      saveViewFields([mapRecordFieldToViewField(updatedRecordField)]);
+      await saveViewFields([mapRecordFieldToViewField(updatedRecordField)]);
     }
   };
 

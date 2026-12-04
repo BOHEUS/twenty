@@ -6,6 +6,7 @@ import { useAtomComponentStateCallbackState } from '@/ui/utilities/state/jotai/h
 import { usePerformViewFieldApiPersist } from '@/views/hooks/internal/usePerformViewFieldApiPersist';
 import { useCanPersistViewChanges } from '@/views/hooks/useCanPersistViewChanges';
 import { useGetViewFromState } from '@/views/hooks/useGetViewFromState';
+import { pendingViewFieldSaveFamilyState } from '@/views/states/pendingViewFieldSaveFamilyState';
 import { type ViewField } from '@/views/types/ViewField';
 import {
   type CreateViewFieldInput,
@@ -29,20 +30,11 @@ export const useSaveCurrentViewFields = () => {
 
   const store = useStore();
 
-  const saveViewFields = useCallback(
+  const persistViewFields = useCallback(
     async (
+      currentViewId: string,
       viewFieldsToSave: Omit<ViewField, 'definition'>[],
     ): Promise<boolean> => {
-      if (!canPersistChanges) {
-        return false;
-      }
-
-      const currentViewId = store.get(currentViewIdCallbackState);
-
-      if (!currentViewId) {
-        return false;
-      }
-
       const view = getViewFromState(currentViewId);
 
       if (!isDefined(view)) {
@@ -160,14 +152,47 @@ export const useSaveCurrentViewFields = () => {
 
       return results.every(({ status }) => status === 'successful');
     },
-    [
-      store,
-      canPersistChanges,
-      performViewFieldApiCreate,
-      currentViewIdCallbackState,
-      getViewFromState,
-      performViewFieldApiUpdate,
-    ],
+    [performViewFieldApiCreate, getViewFromState, performViewFieldApiUpdate],
+  );
+
+  const saveViewFields = useCallback(
+    async (
+      viewFieldsToSave: Omit<ViewField, 'definition'>[],
+    ): Promise<boolean> => {
+      if (!canPersistChanges) {
+        return false;
+      }
+
+      const currentViewId = store.get(currentViewIdCallbackState);
+
+      if (!currentViewId) {
+        return false;
+      }
+
+      const pendingViewFieldSaveAtom =
+        pendingViewFieldSaveFamilyState.atomFamily({ viewId: currentViewId });
+
+      // Each save diffs against the view as the previous save left it, so saves of one view must not overlap
+      const save = (
+        store.get(pendingViewFieldSaveAtom) ?? Promise.resolve()
+      ).then(() => persistViewFields(currentViewId, viewFieldsToSave));
+
+      const settledSave = save.then(
+        () => undefined,
+        () => undefined,
+      );
+
+      store.set(pendingViewFieldSaveAtom, settledSave);
+
+      settledSave.then(() => {
+        if (store.get(pendingViewFieldSaveAtom) === settledSave) {
+          store.set(pendingViewFieldSaveAtom, null);
+        }
+      });
+
+      return save;
+    },
+    [store, canPersistChanges, currentViewIdCallbackState, persistViewFields],
   );
 
   return {

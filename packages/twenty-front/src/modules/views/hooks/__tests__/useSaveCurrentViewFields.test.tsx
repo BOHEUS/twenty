@@ -60,7 +60,7 @@ jest.mock('@/views/hooks/useGetViewFromState', () => ({
 
 const CONTEXT_STORE_INSTANCE_ID = 'context-store-instance-id';
 
-const saveViewFields = (viewFields: Omit<ViewField, 'definition'>[]) => {
+const renderUseSaveCurrentViewFields = () => {
   const store = createStore();
   store.set(
     contextStoreCurrentViewIdComponentState.atomFamily({
@@ -80,6 +80,12 @@ const saveViewFields = (viewFields: Omit<ViewField, 'definition'>[]) => {
       </JotaiProvider>
     ),
   });
+
+  return result;
+};
+
+const saveViewFields = (viewFields: Omit<ViewField, 'definition'>[]) => {
+  const result = renderUseSaveCurrentViewFields();
 
   return act(() => result.current.saveViewFields(viewFields));
 };
@@ -286,6 +292,45 @@ describe('useSaveCurrentViewFields', () => {
 
     expect(isSaved).toBe(true);
     expect(performViewFieldApiUpdateMock).toHaveBeenCalledWith([]);
+  });
+
+  it('diffs a save against the view as the previous save of that view left it', async () => {
+    const hiddenViewField = { ...scopedViewField, isVisible: false };
+    let resolveHideUpdate: (value: { status: string }) => void = () => {};
+
+    performViewFieldApiUpdateMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveHideUpdate = resolve;
+        }),
+    );
+
+    const result = renderUseSaveCurrentViewFields();
+
+    await act(async () => {
+      const hideSave = result.current.saveViewFields([hiddenViewField]);
+      const showSave = result.current.saveViewFields([scopedViewField]);
+
+      await Promise.resolve();
+
+      mockGetViewFromState.mockReturnValue({
+        id: VIEW_ID,
+        viewFields: [hiddenViewField],
+      });
+      resolveHideUpdate({ status: 'successful' });
+
+      await Promise.all([hideSave, showSave]);
+    });
+
+    expect(performViewFieldApiUpdateMock).toHaveBeenCalledTimes(2);
+    expect(performViewFieldApiUpdateMock).toHaveBeenLastCalledWith([
+      {
+        input: {
+          id: scopedViewField.id,
+          update: expect.objectContaining({ isVisible: true }),
+        },
+      },
+    ]);
   });
 
   it('reports a failed save', async () => {
