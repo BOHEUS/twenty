@@ -557,6 +557,29 @@ describe('roles permissions', () => {
         });
     });
 
+    it('should throw a not found error when the workspace member does not exist', async () => {
+      const query = {
+        query: `
+          mutation UpdateWorkspaceMemberRole {
+              updateWorkspaceMemberRole(workspaceMemberId: "${v4()}", roleId: "${guestRoleId}") {
+                  id
+              }
+          }
+        `,
+      };
+
+      const resp = await client
+        .post('/metadata')
+        .set('Authorization', `Bearer ${APPLE_JANE_ADMIN_ACCESS_TOKEN}`)
+        .send(query);
+
+      expect(resp.body.data).toBeNull();
+      expect(resp.body.errors[0].extensions.code).toBe(ErrorCode.NOT_FOUND);
+      expect(resp.body.errors[0].extensions.subCode).toBe(
+        PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
+      );
+    });
+
     it('should allow to update role when user has permission (admin role)', async () => {
       const getRolesQuery = {
         query: `

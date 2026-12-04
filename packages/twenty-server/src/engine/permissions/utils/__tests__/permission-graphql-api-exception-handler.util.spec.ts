@@ -66,6 +66,22 @@ describe('permissionGraphqlApiExceptionHandler', () => {
     );
   });
 
+  it('should throw NotFoundError with its sub-code for WORKSPACE_MEMBER_NOT_FOUND', () => {
+    const exception = new PermissionsException(
+      'Workspace member not found',
+      PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
+    );
+
+    expect(() => permissionGraphqlApiExceptionHandler(exception)).toThrow(
+      expect.objectContaining({
+        constructor: NotFoundError,
+        extensions: expect.objectContaining({
+          subCode: PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
+        }),
+      }),
+    );
+  });
+
   it('should throw NotFoundError for metadata not found cases', () => {
     const exception = new PermissionsException(
       'Object metadata not found',

@@ -50,6 +50,14 @@ describe('permissionRestApiExceptionCodeToHttpStatus', () => {
     ).toBe(404);
   });
 
+  it('should return 404 for WORKSPACE_MEMBER_NOT_FOUND', () => {
+    expect(
+      permissionRestApiExceptionCodeToHttpStatus(
+        PermissionsExceptionCode.WORKSPACE_MEMBER_NOT_FOUND,
+      ),
+    ).toBe(404);
+  });
+
   it('should return 404 for metadata not found cases', () => {
     expect(
       permissionRestApiExceptionCodeToHttpStatus(
