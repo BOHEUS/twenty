@@ -29,6 +29,7 @@ import {
 import { assertWorkflowConnectionOrThrow } from '@/workflow/workflow-diagram/utils/assertWorkflowConnectionOrThrow';
 import { getDisplayedWorkflowDiagram } from '@/workflow/workflow-diagram/utils/getDisplayedWorkflowDiagram';
 import { getWorkflowReconnectionForbiddenTargetStepIds } from '@/workflow/workflow-diagram/utils/getWorkflowReconnectionForbiddenTargetStepIds';
+import { isFiniteWorkflowDiagramPosition } from '@/workflow/workflow-diagram/utils/isFiniteWorkflowDiagramPosition';
 import { WorkflowDiagramConnection } from '@/workflow/workflow-diagram/workflow-edges/components/WorkflowDiagramConnection';
 import { WorkflowDiagramCustomMarkers } from '@/workflow/workflow-diagram/workflow-edges/components/WorkflowDiagramCustomMarkers';
 import { EDGE_BRANCH_ARROW_MARKER } from '@/workflow/workflow-diagram/workflow-edges/constants/EdgeBranchArrowMarker';
@@ -447,7 +448,10 @@ export const WorkflowDiagramCanvasBase = ({
           !(
             'id' in change &&
             change.id === WORKFLOW_DIAGRAM_EMPTY_NODE_DEFINITION.id
-          ),
+          ) &&
+          (change.type !== 'position' ||
+            !isDefined(change.position) ||
+            isFiniteWorkflowDiagramPosition(change.position)),
       );
 
       let updatedWorkflowDiagram = existingWorkflowDiagram;
