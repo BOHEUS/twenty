@@ -337,6 +337,9 @@ export const STANDARD_OBJECTS = {
       searchVectorGinIndex: {
         universalIdentifier: 'c3eb62df-2cc1-4cc3-b7aa-e96a4d65c633',
       },
+      positionIndex: {
+        universalIdentifier: 'c9b2be89-c8de-46f5-bb25-2c0b05b8fef7',
+      },
     },
     views: {
       allCompanies: buildStandardObjectIndexView({
@@ -789,6 +792,9 @@ export const STANDARD_OBJECTS = {
       searchVectorGinIndex: {
         universalIdentifier: '8183c8d2-9114-4b6e-8c5d-12a3b14a5a13',
       },
+      positionIndex: {
+        universalIdentifier: '7c5767d4-6937-4b8f-a561-ac8a176eb75f',
+      },
     },
     views: {
       allNotes: buildStandardObjectIndexView({
@@ -873,6 +879,9 @@ export const STANDARD_OBJECTS = {
       },
       searchVectorGinIndex: {
         universalIdentifier: 'f53fdd28-a26b-47ba-81b5-6813ad622720',
+      },
+      positionIndex: {
+        universalIdentifier: 'bddfee6d-f890-460f-bdb1-c13315aae044',
       },
     },
     views: {
@@ -969,6 +978,9 @@ export const STANDARD_OBJECTS = {
       },
       searchVectorGinIndex: {
         universalIdentifier: '9294b9c3-0225-4a7d-9b6c-23f4a25f6f24',
+      },
+      positionIndex: {
+        universalIdentifier: '27380bdf-3e2a-4d34-a5a6-3251b79da611',
       },
     },
     views: {
@@ -1088,6 +1100,9 @@ export const STANDARD_OBJECTS = {
       },
       searchVectorGinIndex: {
         universalIdentifier: 'a86b32b3-01d3-4302-a152-8b7f247db7b4',
+      },
+      positionIndex: {
+        universalIdentifier: 'e1bf42b9-2ce6-48b0-aa32-b80a49a4b9b2',
       },
     },
     views: {
@@ -1317,6 +1332,9 @@ export const STANDARD_OBJECTS = {
       },
       searchVectorGinIndex: {
         universalIdentifier: 'e0ac5ad2-d0c8-4f72-b710-8e53b9dc18d9',
+      },
+      positionIndex: {
+        universalIdentifier: '162824a7-94f6-4246-92e3-1dcf0f6cb6f4',
       },
     },
     views: {
