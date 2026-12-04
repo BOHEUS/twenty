@@ -24,6 +24,7 @@ type GlobalTestContext = {
   systemObjectMetadataId: string;
   nonSystemObjectMetadataId: string;
   oneFieldMetadataId: string;
+  otherObjectFieldMetadataId: string;
 };
 
 type TestContext = {
@@ -113,6 +114,22 @@ const failingFieldPermissionUpsertTestCases: EachTestingContext<TestContext>[] =
       },
     },
     {
+      title: 'when field does not belong to the object',
+      context: {
+        input: (globalContext: GlobalTestContext) => ({
+          roleId: globalContext.editableRoleId,
+          fieldPermissions: [
+            {
+              objectMetadataId: globalContext.nonSystemObjectMetadataId,
+              fieldMetadataId: globalContext.otherObjectFieldMetadataId,
+              canReadFieldValue: false,
+              canUpdateFieldValue: false,
+            },
+          ],
+        }),
+      },
+    },
+    {
       title: 'when object is system object',
       context: {
         input: (globalContext: GlobalTestContext) => ({
@@ -168,6 +185,7 @@ describe('Field permission upsert should fail', () => {
   let systemObjectMetadataId: string;
   let nonSystemObjectMetadataId: string;
   let oneFieldMetadataId: string;
+  let otherObjectFieldMetadataId: string;
 
   beforeAll(async () => {
     const { data: roleData } = await createOneRole({
@@ -259,6 +277,28 @@ describe('Field permission upsert should fail', () => {
     jestExpectToBeDefined(nonRelationField);
     oneFieldMetadataId = nonRelationField.node.id;
 
+    const otherNonSystemObjectNode = edges.find(
+      (edge: { node: { id: string; isSystem: boolean | string } }) =>
+        edge.node.id !== nonSystemObjectMetadataId &&
+        (edge.node.isSystem === false ||
+          String(edge.node.isSystem) === 'false'),
+    )?.node;
+    jestExpectToBeDefined(otherNonSystemObjectNode);
+
+    const { fields: otherObjectFields } = await findManyFieldsMetadata({
+      expectToFail: false,
+      input: {
+        filter: { objectMetadataId: { eq: otherNonSystemObjectNode.id } },
+        paging: { first: 50 },
+      },
+      gqlFields: 'id type',
+    });
+    const otherObjectNonRelationField = otherObjectFields?.find(
+      (field: { node: { type: string } }) => field.node.type !== 'RELATION',
+    );
+    jestExpectToBeDefined(otherObjectNonRelationField);
+    otherObjectFieldMetadataId = otherObjectNonRelationField.node.id;
+
     await upsertObjectPermissions({
       expectToFail: false,
       input: {
@@ -294,6 +334,7 @@ describe('Field permission upsert should fail', () => {
         systemObjectMetadataId: systemObjectMetadataId ?? '',
         nonSystemObjectMetadataId: nonSystemObjectMetadataId ?? '',
         oneFieldMetadataId: oneFieldMetadataId ?? '',
+        otherObjectFieldMetadataId: otherObjectFieldMetadataId ?? '',
       };
       const input = context.input(globalContext);
 

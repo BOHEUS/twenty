@@ -24,6 +24,44 @@ exports[`Field permission upsert should fail when canUpdateFieldValue is true (o
 }
 `;
 
+exports[`Field permission upsert should fail when field does not belong to the object 1`] = `
+{
+  "extensions": {
+    "code": "METADATA_VALIDATION_FAILED",
+    "errors": {
+      "fieldPermission": [
+        {
+          "errors": [
+            {
+              "code": "INVALID_SETTING_PERMISSIONS",
+              "message": "Field must belong to the object of the field permission",
+              "userFriendlyMessage": "The field must belong to the selected object",
+            },
+          ],
+          "flatEntityMinimalInformation": {
+            "fieldMetadataUniversalIdentifier": Any<String>,
+            "objectMetadataUniversalIdentifier": Any<String>,
+            "roleUniversalIdentifier": Any<String>,
+            "universalIdentifier": Any<String>,
+          },
+          "metadataName": "fieldPermission",
+          "status": "fail",
+          "type": "create",
+        },
+      ],
+    },
+    "message": "Validation failed for 1 fieldPermission",
+    "summary": {
+      "fieldPermission": 1,
+      "totalErrors": 1,
+    },
+    "userFriendlyMessage": "The field must belong to the selected object",
+  },
+  "message": "Validation errors occurred while upserting field permissions",
+  "name": "GraphQLError",
+}
+`;
+
 exports[`Field permission upsert should fail when fieldMetadataId does not exist 1`] = `
 {
   "extensions": {

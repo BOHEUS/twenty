@@ -10,6 +10,7 @@ import { FailedFlatEntityValidation } from 'src/engine/workspace-manager/workspa
 import { getEmptyFlatEntityValidationError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/utils/get-flat-entity-validation-error.util';
 import { FlatEntityUpdateValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-update-validation-args.type';
 import { UniversalFlatEntityValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-validation-args.type';
+import { validateFieldPermissionFieldBelongsToObject } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-field-permission-field-belongs-to-object.util';
 import { validateFieldPermissionUnreadableNestedSource } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-field-permission-unreadable-nested-source.util';
 import { validateFieldPermissionGrantsNoDisabledAction } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-field-permission-grants-no-disabled-action.util';
 import { getMarketplaceApplicationRoleRestrictionErrors } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-marketplace-application-role-restriction-errors.util';
@@ -122,6 +123,13 @@ export class FlatFieldPermissionValidatorService {
         userFriendlyMessage: msg`Field metadata not found`,
       });
     }
+
+    validationResult.errors.push(
+      ...validateFieldPermissionFieldBelongsToObject({
+        flatFieldPermission: flatFieldPermissionToValidate,
+        flatFieldMetadata: referencedFieldMetadata,
+      }),
+    );
 
     validationResult.errors.push(
       ...validateFieldPermissionGrantsNoDisabledAction({
@@ -287,14 +295,28 @@ export class FlatFieldPermissionValidatorService {
       }
     }
 
+    const updatedReferencedFieldMetadata = findFlatEntityByUniversalIdentifier({
+      universalIdentifier:
+        updatedFlatFieldPermission.fieldMetadataUniversalIdentifier,
+      flatEntityMaps: flatFieldMetadataMaps,
+    });
+
+    if (
+      isDefined(flatEntityUpdate.objectMetadataUniversalIdentifier) ||
+      isDefined(flatEntityUpdate.fieldMetadataUniversalIdentifier)
+    ) {
+      validationResult.errors.push(
+        ...validateFieldPermissionFieldBelongsToObject({
+          flatFieldPermission: updatedFlatFieldPermission,
+          flatFieldMetadata: updatedReferencedFieldMetadata,
+        }),
+      );
+    }
+
     validationResult.errors.push(
       ...validateFieldPermissionGrantsNoDisabledAction({
         flatFieldPermission: updatedFlatFieldPermission,
-        flatFieldMetadata: findFlatEntityByUniversalIdentifier({
-          universalIdentifier:
-            updatedFlatFieldPermission.fieldMetadataUniversalIdentifier,
-          flatEntityMaps: flatFieldMetadataMaps,
-        }),
+        flatFieldMetadata: updatedReferencedFieldMetadata,
         flatRole: referencedRole,
         applicationDefaultRoleUniversalIdentifier:
           buildOptions.applicationDefaultRoleUniversalIdentifier,
