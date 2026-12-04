@@ -1,4 +1,5 @@
 import { msg, t } from '@lingui/core/macro';
+import { isNonEmptyString, isString } from '@sniptt/guards';
 import { isDefined } from 'twenty-shared/utils';
 
 import { FLAT_ROLE_REQUIRED_PROPERTIES } from 'src/engine/metadata-modules/flat-role/constants/flat-role-required-properties.constants';
@@ -9,11 +10,16 @@ import { type FlatEntityValidationError } from 'src/engine/workspace-manager/wor
 export const validateRoleRequiredPropertiesAreDefined = ({
   flatRole,
 }: {
-  flatRole: UniversalFlatRole;
+  flatRole: Pick<
+    UniversalFlatRole,
+    (typeof FLAT_ROLE_REQUIRED_PROPERTIES)[number]
+  >;
 }): FlatEntityValidationError[] =>
   FLAT_ROLE_REQUIRED_PROPERTIES.flatMap<FlatEntityValidationError>(
     (property) => {
-      if (isDefined(flatRole[property])) {
+      const value = flatRole[property];
+
+      if (isString(value) ? isNonEmptyString(value.trim()) : isDefined(value)) {
         return [];
       }
 

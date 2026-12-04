@@ -180,6 +180,42 @@ exports[`Role creation should fail when label already exists 1`] = `
 }
 `;
 
+exports[`Role creation should fail when label is empty 1`] = `
+{
+  "extensions": {
+    "code": "METADATA_VALIDATION_FAILED",
+    "errors": {
+      "role": [
+        {
+          "errors": [
+            {
+              "code": "INVALID_ARG_PERMISSIONS",
+              "message": "Property label is required for role",
+              "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+            },
+          ],
+          "flatEntityMinimalInformation": {
+            "label": "",
+            "universalIdentifier": Any<String>,
+          },
+          "metadataName": "role",
+          "status": "fail",
+          "type": "create",
+        },
+      ],
+    },
+    "message": "Validation failed for 1 role",
+    "summary": {
+      "role": 1,
+      "totalErrors": 1,
+    },
+    "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+  },
+  "message": "Multiple validation errors occurred while creating role",
+  "name": "GraphQLError",
+}
+`;
+
 exports[`Role creation should fail when label is missing 1`] = `
 {
   "extensions": {
@@ -190,6 +226,42 @@ exports[`Role creation should fail when label is missing 1`] = `
     "userFriendlyMessage": "An error occurred.",
   },
   "message": "Field "label" of required type "String!" was not provided.",
+  "name": "GraphQLError",
+}
+`;
+
+exports[`Role creation should fail when label is only whitespace 1`] = `
+{
+  "extensions": {
+    "code": "METADATA_VALIDATION_FAILED",
+    "errors": {
+      "role": [
+        {
+          "errors": [
+            {
+              "code": "INVALID_ARG_PERMISSIONS",
+              "message": "Property label is required for role",
+              "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+            },
+          ],
+          "flatEntityMinimalInformation": {
+            "label": "",
+            "universalIdentifier": Any<String>,
+          },
+          "metadataName": "role",
+          "status": "fail",
+          "type": "create",
+        },
+      ],
+    },
+    "message": "Validation failed for 1 role",
+    "summary": {
+      "role": 1,
+      "totalErrors": 1,
+    },
+    "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+  },
+  "message": "Multiple validation errors occurred while creating role",
   "name": "GraphQLError",
 }
 `;

@@ -67,6 +67,34 @@ describe('Role creation should fail', () => {
       },
     },
     {
+      title: 'when label is empty',
+      context: {
+        input: {
+          label: '',
+          canUpdateAllSettings: false,
+          canAccessAllTools: false,
+          canReadAllObjectRecords: true,
+          canUpdateAllObjectRecords: false,
+          canSoftDeleteAllObjectRecords: false,
+          canDestroyAllObjectRecords: false,
+        },
+      },
+    },
+    {
+      title: 'when label is only whitespace',
+      context: {
+        input: {
+          label: '   ',
+          canUpdateAllSettings: false,
+          canAccessAllTools: false,
+          canReadAllObjectRecords: true,
+          canUpdateAllObjectRecords: false,
+          canSoftDeleteAllObjectRecords: false,
+          canDestroyAllObjectRecords: false,
+        },
+      },
+    },
+    {
       title: 'when label already exists',
       context: {
         input: {

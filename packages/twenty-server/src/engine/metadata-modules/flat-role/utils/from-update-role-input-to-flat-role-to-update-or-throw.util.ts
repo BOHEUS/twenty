@@ -1,5 +1,8 @@
 import { msg } from '@lingui/core/macro';
-import { isDefined } from 'twenty-shared/utils';
+import {
+  isDefined,
+  trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties,
+} from 'twenty-shared/utils';
 
 import { type FlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/flat-entity-maps.type';
 import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps.util';
@@ -32,9 +35,15 @@ export const fromUpdateRoleInputToFlatRoleToUpdateOrThrow = ({
     );
   }
 
+  const normalizedUpdate =
+    trimAndRemoveDuplicatedWhitespacesFromObjectStringProperties(
+      updateRoleInput.update,
+      ['label', 'description', 'icon'],
+    );
+
   return {
     ...existingFlatRole,
-    ...updateRoleInput.update,
+    ...normalizedUpdate,
     canCreateAllObjectRecords:
       updateRoleInput.update.canUpdateAllObjectRecords ??
       existingFlatRole.canCreateAllObjectRecords,

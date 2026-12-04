@@ -155,6 +155,28 @@ describe('Role update should fail', () => {
       },
     },
     {
+      title: 'when updating label to an empty string',
+      context: {
+        input: (testSetup) => ({
+          idToUpdate: testSetup.testRoleId,
+          updatePayload: {
+            label: '',
+          },
+        }),
+      },
+    },
+    {
+      title: 'when updating label to only whitespace',
+      context: {
+        input: (testSetup) => ({
+          idToUpdate: testSetup.testRoleId,
+          updatePayload: {
+            label: '   ',
+          },
+        }),
+      },
+    },
+    {
       title: 'when updating a non-editable system role',
       context: {
         input: (testSetup) => ({

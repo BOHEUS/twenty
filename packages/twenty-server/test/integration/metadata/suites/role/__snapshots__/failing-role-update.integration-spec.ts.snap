@@ -187,6 +187,41 @@ exports[`Role update should fail when updating canReadAllObjectRecords to false 
 }
 `;
 
+exports[`Role update should fail when updating label to an empty string 1`] = `
+{
+  "extensions": {
+    "code": "METADATA_VALIDATION_FAILED",
+    "errors": {
+      "role": [
+        {
+          "errors": [
+            {
+              "code": "INVALID_ARG_PERMISSIONS",
+              "message": "Property label is required for role",
+              "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+            },
+          ],
+          "flatEntityMinimalInformation": {
+            "universalIdentifier": Any<String>,
+          },
+          "metadataName": "role",
+          "status": "fail",
+          "type": "update",
+        },
+      ],
+    },
+    "message": "Validation failed for 1 role",
+    "summary": {
+      "role": 1,
+      "totalErrors": 1,
+    },
+    "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+  },
+  "message": "Multiple validation errors occurred while updating role",
+  "name": "GraphQLError",
+}
+`;
+
 exports[`Role update should fail when updating label to one that already exists 1`] = `
 {
   "extensions": {
@@ -216,6 +251,41 @@ exports[`Role update should fail when updating label to one that already exists 
       "totalErrors": 1,
     },
     "userFriendlyMessage": "A role with this label already exists.",
+  },
+  "message": "Multiple validation errors occurred while updating role",
+  "name": "GraphQLError",
+}
+`;
+
+exports[`Role update should fail when updating label to only whitespace 1`] = `
+{
+  "extensions": {
+    "code": "METADATA_VALIDATION_FAILED",
+    "errors": {
+      "role": [
+        {
+          "errors": [
+            {
+              "code": "INVALID_ARG_PERMISSIONS",
+              "message": "Property label is required for role",
+              "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
+            },
+          ],
+          "flatEntityMinimalInformation": {
+            "universalIdentifier": Any<String>,
+          },
+          "metadataName": "role",
+          "status": "fail",
+          "type": "update",
+        },
+      ],
+    },
+    "message": "Validation failed for 1 role",
+    "summary": {
+      "role": 1,
+      "totalErrors": 1,
+    },
+    "userFriendlyMessage": "Some of the information provided is invalid. Please check your input and try again.",
   },
   "message": "Multiple validation errors occurred while updating role",
   "name": "GraphQLError",
