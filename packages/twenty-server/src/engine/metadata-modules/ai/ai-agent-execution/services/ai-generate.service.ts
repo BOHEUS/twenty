@@ -23,7 +23,7 @@ import { resolveRunAgentMessagesOrThrow } from 'src/engine/metadata-modules/ai/a
 import { resolveAgentRunCallerRefOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/resolve-agent-run-caller-ref-or-throw.util';
 import { resolveOwnAgentRunStreamChannelIdOrThrow } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/resolve-own-agent-run-stream-channel-id-or-throw.util';
 import { AgentRunStopService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-run-stop.service';
-import { AGENT_RUN_BASE_SYSTEM_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent/constants/agent-run-base-system-prompt.const';
+import { AGENT_RUN_BASE_SYSTEM_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-run-base-system-prompt.const';
 import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
 import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
 import { type AgentTurnWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-turn.workspace-entity';
@@ -75,19 +75,20 @@ export class AiGenerateService {
 
     assertAgentResponseFormatHasOutputFieldsOrThrow(responseFormat);
 
+    const { flatApplication: application, grantRoleId } =
+      await this.applicationGrantRoleLookupService.findApplicationAndGrantRoleIdOrThrow(
+        {
+          workspaceId: workspace.id,
+          applicationId:
+            callerApplication?.id ?? workspace.workspaceCustomApplicationId,
+        },
+      );
+
     // the application's role is the ceiling of what its generate may reach, so it cannot run without one. The AI
     // guard refuses other roleless applications first; an OAuth-only one acting with its member's role gets here
-    if (
-      isDefined(callerApplication) &&
-      !isDefined(
-        await this.applicationGrantRoleLookupService.findGrantRoleId({
-          workspaceId: workspace.id,
-          flatApplication: callerApplication,
-        }),
-      )
-    ) {
+    if (isDefined(callerApplication) && !isDefined(grantRoleId)) {
       throw new AiException(
-        'ai.generate needs a default role on the application; declare one with defineApplicationRole()',
+        'ai.generate needs an approved role on the application; declare one with defineApplicationRole() and have an admin approve it',
         AiExceptionCode.RUN_AGENT_NOT_ALLOWED,
       );
     }
@@ -111,7 +112,7 @@ export class AiGenerateService {
           requestWorkspaceMemberId,
         }),
         requestUserWorkspaceId,
-        application: callerApplication,
+        application,
         callerApplication,
       });
 
@@ -126,9 +127,7 @@ export class AiGenerateService {
             modelId: input.modelId ?? AUTO_SELECT_WORKSPACE_DEFAULT_MODEL_ID,
             modelConfiguration: null,
             scope: jsonFields.scope ?? null,
-            // a call without an application belongs to the workspace custom application
-            applicationId:
-              callerApplication?.id ?? workspace.workspaceCustomApplicationId,
+            applicationId: application.id,
             promptCacheKey: `ai-generate:${callerApplication?.id ?? workspace.id}`,
           },
           title: 'Generate',
@@ -140,7 +139,7 @@ export class AiGenerateService {
         turnId: requestedRunId ?? randomUUID(),
         prompt: {
           messages,
-          senderUserWorkspaceId: requestUserWorkspaceId,
+          senderWorkspaceMemberId: requestWorkspaceMemberId,
           senderApplicationId: callerApplication?.id ?? null,
         },
         streamChannelId,

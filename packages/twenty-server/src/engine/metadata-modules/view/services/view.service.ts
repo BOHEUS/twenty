@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { ViewType } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { getUserWorkspaceIdFromAuthContext } from 'src/engine/core-modules/auth/utils/get-user-workspace-id-from-auth-context.util';
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
 import { findFlatEntityByIdInFlatEntityMapsOrThrow } from 'src/engine/metadata-modules/flat-entity/utils/find-flat-entity-by-id-in-flat-entity-maps-or-throw.util';
@@ -37,7 +39,7 @@ import {
   ViewExceptionMessageKey,
 } from 'src/engine/metadata-modules/view/exceptions/view.exception';
 import { fromFlatViewToViewDto } from 'src/engine/metadata-modules/view/utils/from-flat-view-to-view-dto.util';
-import { isViewVisibleToCaller } from 'src/engine/metadata-modules/view/utils/is-view-visible-to-caller.util';
+import { isPrivatableEntityVisibleToCaller } from 'src/engine/permissions/metadata-permissions/utils/is-privatable-entity-visible-to-caller.util';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
 import { WorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/workspace-scoped-repository';
 import { WorkspaceMigrationBuilderException } from 'src/engine/workspace-manager/workspace-migration/exceptions/workspace-migration-builder-exception';
@@ -57,11 +59,11 @@ export class ViewService {
   async createOne({
     createViewInput,
     workspaceId,
-    createdByUserWorkspaceId,
+    authContext,
   }: {
     createViewInput: CreateViewInput;
     workspaceId: string;
-    createdByUserWorkspaceId?: string;
+    authContext: WorkspaceAuthContext | undefined;
   }): Promise<ViewDTO> {
     const { workspaceCustomFlatApplication } =
       await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
@@ -88,7 +90,8 @@ export class ViewService {
     const { flatViewToCreate, flatViewGroupsToCreate } =
       fromCreateViewInputToFlatViewToCreate({
         createViewInput,
-        createdByUserWorkspaceId,
+        createdByUserWorkspaceId:
+          getUserWorkspaceIdFromAuthContext(authContext),
         flatApplication: workspaceCustomFlatApplication,
         flatFieldMetadataMaps: existingFlatFieldMetadataMaps,
         flatFieldMetadataOptionMaps: existingFlatFieldMetadataOptionMaps,
@@ -113,6 +116,7 @@ export class ViewService {
           },
           workspaceId,
           isSystemBuild: false,
+          authContext,
           applicationUniversalIdentifier:
             workspaceCustomFlatApplication.universalIdentifier,
         },
@@ -144,11 +148,11 @@ export class ViewService {
   async updateOne({
     updateViewInput,
     workspaceId,
-    userWorkspaceId,
+    authContext,
   }: {
     updateViewInput: UpdateViewInput;
     workspaceId: string;
-    userWorkspaceId?: string;
+    authContext: WorkspaceAuthContext | undefined;
   }): Promise<ViewDTO> {
     const { workspaceCustomFlatApplication } =
       await this.applicationService.findWorkspaceTwentyStandardAndCustomApplicationOrThrow(
@@ -181,7 +185,6 @@ export class ViewService {
         flatViewGroupMaps: existingFlatViewGroupMaps,
         flatFieldMetadataMaps: existingFlatFieldMetadataMaps,
         flatFieldMetadataOptionMaps: existingFlatFieldMetadataOptionMaps,
-        userWorkspaceId,
         callerApplicationUniversalIdentifier:
           workspaceCustomFlatApplication.universalIdentifier,
         workspaceCustomApplicationUniversalIdentifier:
@@ -205,6 +208,7 @@ export class ViewService {
           },
           workspaceId,
           isSystemBuild: false,
+          authContext,
           applicationUniversalIdentifier:
             workspaceCustomFlatApplication.universalIdentifier,
         },
@@ -365,7 +369,9 @@ export class ViewService {
           viewTypes.length === 0 ||
           viewTypes.includes(flatView.type),
       )
-      .filter((flatView) => isViewVisibleToCaller({ view: flatView }))
+      .filter((flatView) =>
+        isPrivatableEntityVisibleToCaller({ privatableEntity: flatView }),
+      )
       .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   }
 
@@ -592,7 +598,10 @@ export class ViewService {
     view: ViewDTO | null;
     viewId: string;
   }): ViewDTO {
-    if (!isDefined(view) || !isViewVisibleToCaller({ view })) {
+    if (
+      !isDefined(view) ||
+      !isPrivatableEntityVisibleToCaller({ privatableEntity: view })
+    ) {
       throw new ViewException(
         generateViewExceptionMessage(
           ViewExceptionMessageKey.VIEW_NOT_FOUND,

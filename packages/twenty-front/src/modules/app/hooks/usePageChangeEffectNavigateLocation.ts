@@ -1,3 +1,4 @@
+import { useWorkspaceRouteObjects } from '@/app/routing/components/WorkspaceRouteObjectsProvider';
 import { verifyEmailRedirectPathState } from '@/auth/states/verifyEmailRedirectPathState';
 import { ONBOARDING_PATHS } from '@/auth/constants/OnboardingPaths';
 import { ONGOING_USER_CREATION_PATHS } from '@/auth/constants/OngoingUserCreationPaths';
@@ -10,6 +11,7 @@ import { useShouldOpenGettingStarted } from '@/getting-started/hooks/useShouldOp
 import { isMinimalMetadataReadyState } from '@/metadata-store/states/isMinimalMetadataReadyState';
 import { useDefaultHomePagePath } from '@/navigation/hooks/useDefaultHomePagePath';
 import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
+import { getPaneRecordIndexObjectNamePlurals } from '@/pane-page/utils/getPaneRecordIndexObjectNamePlurals';
 import { useOnboardingStatus } from '@/onboarding/hooks/useOnboardingStatus';
 import { isOnboardingCheckoutPendingState } from '@/onboarding/states/isOnboardingCheckoutPendingState';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
@@ -17,7 +19,7 @@ import { useIsWorkspaceActivationStatusEqualsTo } from '@/workspace/hooks/useIsW
 import { isValidReturnToPath } from '@/auth/utils/isValidReturnToPath';
 import { useQuery } from '@apollo/client/react';
 import { isNonEmptyString } from '@sniptt/guards';
-import { matchPath, useLocation, useMatches } from 'react-router-dom';
+import { matchPath, useLocation } from 'react-router-dom';
 import { AppPath, SettingsPath } from 'twenty-shared/types';
 import { getSettingsPath, isDefined } from 'twenty-shared/utils';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
@@ -58,10 +60,20 @@ export const usePageChangeEffectNavigateLocation = () => {
   const someMatchingLocationOf = (appPaths: AppPath[]): boolean =>
     appPaths.some((appPath) => isMatchingLocation(location, appPath));
 
-  const objectNamePlural = useMatches().at(-1)?.params.objectNamePlural ?? '';
+  const routeObjects = useWorkspaceRouteObjects();
   const objectMetadataItems = useAtomStateValue(objectMetadataItemsSelector);
-  const objectMetadataItem = objectMetadataItems?.find(
-    (objectMetadataItem) => objectMetadataItem.namePlural === objectNamePlural,
+  const isSomePaneOnRecordIndexPageOfUnknownObject = Object.values(
+    getPaneRecordIndexObjectNamePlurals({
+      routeObjects,
+      pathname: location.pathname,
+    }),
+  ).some(
+    (objectNamePlural) =>
+      isDefined(objectNamePlural) &&
+      !objectMetadataItems?.some(
+        (objectMetadataItem) =>
+          objectMetadataItem.namePlural === objectNamePlural,
+      ),
   );
   const isMinimalMetadataReady = useAtomStateValue(isMinimalMetadataReadyState);
 
@@ -168,13 +180,6 @@ export const usePageChangeEffectNavigateLocation = () => {
     return AppPath.InviteTeam;
   }
 
-  if (
-    onboardingStatus === OnboardingStatus.BOOK_CALL &&
-    !isMatchingLocation(location, AppPath.BookCall)
-  ) {
-    return AppPath.BookCall;
-  }
-
   if (isBillingEnabled && onboardingStatus === OnboardingStatus.COMPLETED) {
     if (isMatchingLocation(location, AppPath.InviteTeam)) {
       return AppPath.PlanRequired;
@@ -212,12 +217,7 @@ export const usePageChangeEffectNavigateLocation = () => {
     return getSettingsPath(SettingsPath.LegalDpa);
   }
 
-  if (
-    isMinimalMetadataReady &&
-    isMatchingLocation(location, AppPath.RecordIndexPage) &&
-    isNonEmptyString(objectNamePlural) &&
-    !isDefined(objectMetadataItem)
-  ) {
+  if (isMinimalMetadataReady && isSomePaneOnRecordIndexPageOfUnknownObject) {
     return AppPath.NotFound;
   }
 

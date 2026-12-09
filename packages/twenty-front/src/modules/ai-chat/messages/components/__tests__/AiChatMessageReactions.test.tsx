@@ -1,6 +1,7 @@
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Provider as JotaiProvider } from 'jotai';
 import { SOURCE_LOCALE } from 'twenty-shared/translations';
 
@@ -102,6 +103,30 @@ describe('AiChatMessageReactions', () => {
     ).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('shows who used an emoji on hover', async () => {
+    const user = userEvent.setup();
+
+    jotaiStore.set(
+      aiChatMessageReactionsFamilyState.atomFamily({
+        messageId: MESSAGE_ID,
+      }),
+      [
+        {
+          emoji: '🎉',
+          workspaceMemberIds: [OTHER_MEMBER_ID],
+          agentIds: [],
+          hasAssistantReacted: false,
+        },
+      ],
+    );
+
+    renderReactions();
+
+    await user.hover(screen.getByRole('button', { name: '🎉 by Tom Martin' }));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tom Martin');
+  });
+
   it('names the assistant among those who used an emoji', () => {
     jotaiStore.set(
       aiChatMessageReactionsFamilyState.atomFamily({
@@ -119,10 +144,9 @@ describe('AiChatMessageReactions', () => {
 
     renderReactions();
 
-    expect(screen.getByRole('button', { name: '👍 by Ada' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(
+      screen.getByRole('button', { name: '👍 by Marcel' }),
+    ).toHaveAttribute('aria-pressed', 'false');
   });
   it('counts agents next to members and the assistant', () => {
     jotaiStore.set(
@@ -148,7 +172,9 @@ describe('AiChatMessageReactions', () => {
     renderReactions();
 
     expect(
-      screen.getByRole('button', { name: '👍 by Tom Martin, 2 agents, Ada' }),
+      screen.getByRole('button', {
+        name: '👍 by Tom Martin, 2 agents, Marcel',
+      }),
     ).toHaveTextContent('👍4');
     expect(
       screen.getByRole('button', { name: '🎉 by an agent' }),

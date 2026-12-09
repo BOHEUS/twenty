@@ -6,7 +6,7 @@ import {
   VIEW_CHILD_RELATION_NAMES,
   VIEW_CHILD_REST_READS,
   VIEW_WITH_CHILD_IDS_GQL_FIELDS,
-} from 'test/integration/constants/view-child-reads.constants';
+} from 'test/integration/constants/view-child-reads.constant';
 import { getViewNonCreatorCallers } from 'test/integration/metadata/suites/view-permissions/utils/get-view-non-creator-callers.util';
 import { createViewWithChildren } from 'test/integration/metadata/suites/view/utils/create-view-with-children.util';
 import { destroyOneView } from 'test/integration/metadata/suites/view/utils/destroy-one-view.util';
@@ -15,7 +15,6 @@ import { findViewChildIds } from 'test/integration/metadata/suites/view/utils/fi
 import { findViewChild } from 'test/integration/metadata/suites/view/utils/find-view-child.util';
 import { updateOneView } from 'test/integration/metadata/suites/view/utils/update-one-view.util';
 import { makeRestApiRequest } from 'test/integration/rest/utils/make-rest-api-request.util';
-import { ViewVisibility } from 'twenty-shared/types';
 
 import { ErrorCode } from 'src/engine/core-modules/graphql/utils/graphql-errors.util';
 
@@ -55,7 +54,7 @@ describe('unlisted view children read visibility (integration)', () => {
     ({ viewId: unlistedViewId, childIdByChildName } =
       await createViewWithChildren({
         name: 'Guest private opportunities',
-        visibility: ViewVisibility.UNLISTED,
+        isPrivate: true,
         token: APPLE_PHIL_GUEST_ACCESS_TOKEN,
       }));
   });

@@ -19,6 +19,9 @@ const StyledEmail = styled.div`
 `;
 
 const StyledBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  max-height: calc(25dvh / var(--t-zoom, 1));
   padding: ${themeCssVariables.spacing[2]} ${themeCssVariables.spacing[1]};
 `;
 
@@ -66,6 +69,7 @@ export const AiChatApprovalEmailReview = ({
         <ComposerFieldRow label={t`Subject`} hasDivider={false}>
           <Input
             variant="plain"
+            hasFocusRing={false}
             aria-label={t`Subject`}
             placeholder={t`Subject`}
             value={draft.subject}

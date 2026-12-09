@@ -1,7 +1,7 @@
 import { MessageChannelVisibility } from 'twenty-shared/types';
 
 import { buildChannelVisibilityObjectRecordsPermissions } from 'src/engine/permissions/channel-visibility/utils/build-channel-visibility-object-records-permissions.util';
-import { type WorkspaceMemberIndividualRoleHolder } from 'src/engine/permissions/workspace-member-individual-role/types/workspace-member-individual-role.type';
+import { type BaseAccessRolePrincipal } from 'src/engine/permissions/principal-base-access-role/types/principal-base-access-role.type';
 
 const buildChannel = ({
   id,
@@ -35,10 +35,10 @@ const channels = [
   }),
 ];
 
-const findReadableChannelIds = (holder: WorkspaceMemberIndividualRoleHolder) =>
+const findReadableChannelIds = (principal: BaseAccessRolePrincipal) =>
   (
     buildChannelVisibilityObjectRecordsPermissions({
-      holder,
+      principal,
       channels,
       objectUniversalIdentifier: 'message',
       associationRelationFieldUniversalIdentifier: 'associations',
@@ -46,6 +46,7 @@ const findReadableChannelIds = (holder: WorkspaceMemberIndividualRoleHolder) =>
       unreadableFieldUniversalIdentifiersByVisibility: {
         [MessageChannelVisibility.METADATA]: ['subject'],
       },
+      canUpdateRecords: false,
     }).rowLevelRecordsPermissions ?? []
   ).map(({ unreadableFields, predicateGroups }) => ({
     unreadableFields,
@@ -85,5 +86,21 @@ describe('buildChannelVisibilityObjectRecordsPermissions', () => {
       { unreadableFields: [], channelIds: ['c2'] },
       { unreadableFields: [], channelIds: ['c3'] },
     ]);
+  });
+
+  it('should let visible records be updated when asked', () => {
+    expect(
+      buildChannelVisibilityObjectRecordsPermissions({
+        principal: { type: 'userWorkspace', userWorkspaceId: 'alice' },
+        channels,
+        objectUniversalIdentifier: 'calendarEvent',
+        associationRelationFieldUniversalIdentifier: 'associations',
+        channelIdFieldUniversalIdentifier: 'channelId',
+        unreadableFieldUniversalIdentifiersByVisibility: {},
+        canUpdateRecords: true,
+      }).rowLevelRecordsPermissions?.map(
+        ({ canUpdateRecords }) => canUpdateRecords,
+      ),
+    ).toEqual([true, true, true]);
   });
 });

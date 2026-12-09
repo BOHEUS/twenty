@@ -1,18 +1,17 @@
 import { renderHook } from '@testing-library/react';
 import { NavigationMenuItemType } from 'twenty-shared/types';
 
-import { useInboxOpenThreadsSummary } from '@/inbox/hooks/useInboxOpenThreadsSummary';
+import { useInboxAttention } from '@/inbox/hooks/useInboxAttention';
+import { type InboxAttentionCount } from '@/inbox/types/InboxAttentionCount';
 import { useNavigationMenuChatAttention } from '@/navigation-menu-item/display/hooks/useNavigationMenuChatAttention';
 import { useNavigationMenuItemsData } from '@/navigation-menu-item/display/hooks/useNavigationMenuItemsData';
-import { type NavigationMenuItem } from '~/generated-metadata/graphql';
+import {
+  InboxAttentionLevel,
+  type NavigationMenuItem,
+} from '~/generated-metadata/graphql';
 
-let mockIsAiChatInboxEnabled = true;
-
-jest.mock('@/inbox/hooks/useInboxOpenThreadsSummary');
+jest.mock('@/inbox/hooks/useInboxAttention');
 jest.mock('@/navigation-menu-item/display/hooks/useNavigationMenuItemsData');
-jest.mock('@/workspace/hooks/useIsFeatureEnabled', () => ({
-  useIsFeatureEnabled: () => mockIsAiChatInboxEnabled,
-}));
 
 const buildSection = ({
   id,
@@ -33,27 +32,27 @@ const buildSection = ({
   updatedAt: '2026-01-01',
 });
 
-const mockSummary = (
-  summary: Partial<ReturnType<typeof useInboxOpenThreadsSummary>>,
-) =>
-  jest.mocked(useInboxOpenThreadsSummary).mockReturnValue({
-    isOpenThreadsSummaryLoaded: true,
-    openThreadCount: 0,
-    unreadOpenThreadCount: 0,
-    needsInputThreadCount: 0,
-    mentionThreadCount: 0,
-    assignedToMeThreadCount: 0,
-    assignedThreadCount: 0,
-    unassignedThreadCount: 0,
-    hasUnreadOpenThread: false,
-    hasUnreadMentionThread: false,
-    hasUnreadAssignedThread: false,
-    ...summary,
+const mockInboxAttention = (total: InboxAttentionCount) =>
+  jest.mocked(useInboxAttention).mockReturnValue({
+    total,
+    triage: total,
+    triageCounts: {
+      openCount: 0,
+      needsInputCount: 0,
+      mentionedCount: 0,
+      assignedToMeCount: 0,
+      assignedCount: 0,
+      unassignedCount: 0,
+    },
+    channels: [],
+    directMessages: [],
+    getChannelAttention: () => ({ count: 0, level: InboxAttentionLevel.NONE }),
+    getDirectMessageAttentionLevel: () => InboxAttentionLevel.NONE,
+    isInboxAttentionLoaded: true,
   });
 
 describe('useNavigationMenuChatAttention', () => {
   beforeEach(() => {
-    mockIsAiChatInboxEnabled = true;
     jest.mocked(useNavigationMenuItemsData).mockReturnValue({
       navigationMenuItems: [],
       workspaceNavigationMenuItems: [
@@ -63,9 +62,14 @@ describe('useNavigationMenuChatAttention', () => {
           builtInSectionKey: 'aiChatChannels',
         }),
         buildSection({
-          id: 'favorite-chats-section',
+          id: 'home-inbox-section',
           parentId: null,
-          builtInSectionKey: 'aiChatFavorites',
+          builtInSectionKey: 'aiChatInbox',
+        }),
+        buildSection({
+          id: 'tab-inbox-section',
+          parentId: 'inbox-tab',
+          builtInSectionKey: 'aiChatInbox',
         }),
         buildSection({
           id: 'sales-section',
@@ -78,47 +82,58 @@ describe('useNavigationMenuChatAttention', () => {
     });
   });
 
-  it('flags tabs holding a chat section while a chat needs input', () => {
-    mockSummary({ needsInputThreadCount: 1, hasUnreadMentionThread: true });
+  it('flags only tabs holding the Inbox section with the inbox level', () => {
+    mockInboxAttention({ count: 2, level: InboxAttentionLevel.GRAY });
 
     const { result } = renderHook(() => useNavigationMenuChatAttention());
 
-    expect(result.current.chatAttention).toBe('needs-input');
-    expect(result.current.getTabChatAttention('chats-tab')).toBe('needs-input');
-    expect(result.current.getTabChatAttention('sales-tab')).toBeNull();
-    expect(result.current.getTabChatAttention(null)).toBe('needs-input');
+    expect(result.current.getTabChatAttentionLevel('inbox-tab')).toBe('GRAY');
+    expect(result.current.getTabChatAttentionLevel('chats-tab')).toBe('NONE');
+    expect(result.current.getTabChatAttentionLevel('sales-tab')).toBe('NONE');
+    expect(result.current.getTabChatAttentionLevel(null)).toBe('GRAY');
   });
 
-  it('flags an unread mention as unread', () => {
-    mockSummary({ hasUnreadMentionThread: true, unreadOpenThreadCount: 1 });
+  it('falls back to tabs holding any chat section when no Inbox section exists', () => {
+    jest.mocked(useNavigationMenuItemsData).mockReturnValue({
+      navigationMenuItems: [],
+      workspaceNavigationMenuItems: [
+        buildSection({
+          id: 'channels-section',
+          parentId: 'chats-tab',
+          builtInSectionKey: 'aiChatChannels',
+        }),
+      ],
+      currentWorkspaceMemberId: undefined,
+      currentUserWorkspaceId: undefined,
+    });
+    mockInboxAttention({ count: 1, level: InboxAttentionLevel.RED });
 
     const { result } = renderHook(() => useNavigationMenuChatAttention());
 
-    expect(result.current.getTabChatAttention('chats-tab')).toBe('unread');
+    expect(result.current.getTabChatAttentionLevel('chats-tab')).toBe('RED');
+    expect(result.current.getTabChatAttentionLevel(null)).toBe('NONE');
   });
 
-  it('flags an unread assignment as unread', () => {
-    mockSummary({ hasUnreadAssignedThread: true, unreadOpenThreadCount: 1 });
+  it('reports red attention even when no tab holds a chat section', () => {
+    jest.mocked(useNavigationMenuItemsData).mockReturnValue({
+      navigationMenuItems: [],
+      workspaceNavigationMenuItems: [],
+      currentWorkspaceMemberId: undefined,
+      currentUserWorkspaceId: undefined,
+    });
+    mockInboxAttention({ count: 1, level: InboxAttentionLevel.RED });
 
     const { result } = renderHook(() => useNavigationMenuChatAttention());
 
-    expect(result.current.chatAttention).toBe('unread');
+    expect(result.current.hasRedChatAttention).toBe(true);
+    expect(result.current.getTabChatAttentionLevel(null)).toBe('NONE');
   });
 
-  it('ignores an unread chat that is neither a mention nor an assignment', () => {
-    mockSummary({ hasUnreadOpenThread: true, unreadOpenThreadCount: 1 });
+  it('does not report gray attention as red', () => {
+    mockInboxAttention({ count: 3, level: InboxAttentionLevel.GRAY });
 
     const { result } = renderHook(() => useNavigationMenuChatAttention());
 
-    expect(result.current.chatAttention).toBeNull();
-  });
-
-  it('flags nothing while the inbox is off', () => {
-    mockIsAiChatInboxEnabled = false;
-    mockSummary({ needsInputThreadCount: 1 });
-
-    const { result } = renderHook(() => useNavigationMenuChatAttention());
-
-    expect(result.current.chatAttention).toBeNull();
+    expect(result.current.hasRedChatAttention).toBe(false);
   });
 });

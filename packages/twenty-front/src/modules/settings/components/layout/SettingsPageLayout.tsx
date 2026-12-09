@@ -1,6 +1,8 @@
 import { SettingsEditableTitle } from '@/settings/components/SettingsEditableTitle';
 import { SettingsSecondaryBar } from '@/settings/components/layout/SettingsSecondaryBar';
 import { SidePanelPageTitleSyncEffect } from '@/side-panel/components/SidePanelPageTitleSyncEffect';
+import { SidePanelToggleButton } from '@/side-panel/components/SidePanelToggleButton';
+import { useWorkspaceSurface } from '@/ui/layout/hooks/useWorkspaceSurface';
 import { PageCardHeader } from '@/ui/layout/page/components/PageCardHeader';
 import { PageCardLayout } from '@/ui/layout/page/components/PageCardLayout';
 import { type BreadcrumbProps } from '@/ui/navigation/bread-crumb/types/BreadcrumbProps';
@@ -31,6 +33,8 @@ export const SettingsPageLayout = ({
   titleColor,
 }: SettingsPageLayoutProps) => {
   const titleInstanceId = useId();
+  const workspaceSurface = useWorkspaceSurface();
+  const shouldShowHeaderCommands = workspaceSurface.type === 'main';
 
   const sidePanelPageTitle =
     pageTitle ??
@@ -67,7 +71,16 @@ export const SettingsPageLayout = ({
             title={formattedTitle}
             icon={icon}
             tag={tag}
-            actionButton={actionButton}
+            actionButton={
+              shouldShowHeaderCommands ? (
+                <>
+                  {actionButton}
+                  <SidePanelToggleButton />
+                </>
+              ) : (
+                actionButton
+              )
+            }
             centerTitle
             titleColor={titleColor}
           />

@@ -5,7 +5,7 @@ import { isDefined } from 'twenty-shared/utils';
 import { getNavigationMenuItemDescendantIds } from '@/navigation-menu-item/common/utils/getNavigationMenuItemDescendantIds';
 import { getNavigationMenuItemMovedPosition } from '@/navigation-menu-item/common/utils/getNavigationMenuItemMovedPosition';
 import { isNavigationMenuItemFolder } from '@/navigation-menu-item/common/utils/isNavigationMenuItemFolder';
-import { useWorkspaceSidebarRootContainerId } from '@/navigation-menu-item/display/hooks/useWorkspaceSidebarRootContainerId';
+import { useAnimateNavigationMenuRowsChange } from '@/navigation-menu-item/edit/animation/hooks/useAnimateNavigationMenuRowsChange';
 import { useNavigationMenuItemEditController } from '@/navigation-menu-item/edit/hooks/useNavigationMenuItemEditController';
 import { useNavigationMenuItemEditSectionItems } from '@/navigation-menu-item/edit/hooks/useNavigationMenuItemEditSectionItems';
 
@@ -15,11 +15,10 @@ export const useNavigationMenuItemMoveRemove = (
 ) => {
   const { currentItems, updateItem, deleteItems } =
     useNavigationMenuItemEditController(section);
+  const { animateNavigationMenuRowsChange } =
+    useAnimateNavigationMenuRowsChange(section);
   const items = useNavigationMenuItemEditSectionItems(section, containerId);
   const visibleItemIds = new Set(items.map((item) => item.id));
-  const workspaceSidebarRootContainerId = useWorkspaceSidebarRootContainerId();
-  const rootContainerId =
-    section === 'workspace' ? workspaceSidebarRootContainerId : null;
 
   const getSortedSiblings = (navigationMenuItemId: string) => {
     const currentItem = currentItems.find(
@@ -28,11 +27,11 @@ export const useNavigationMenuItemMoveRemove = (
     if (!isDefined(currentItem)) {
       return null;
     }
-    const parentId = currentItem.parentId ?? rootContainerId;
+    const parentId = currentItem.parentId ?? null;
     return currentItems
       .filter(
         (item) =>
-          (item.parentId ?? rootContainerId) === parentId &&
+          (item.parentId ?? null) === parentId &&
           (visibleItemIds.has(item.id) ||
             item.type === NavigationMenuItemType.SECTION),
       )
@@ -52,7 +51,9 @@ export const useNavigationMenuItemMoveRemove = (
     if (!isDefined(position)) {
       return;
     }
-    await updateItem(navigationMenuItemId, { position });
+    await animateNavigationMenuRowsChange(() =>
+      updateItem(navigationMenuItemId, { position }),
+    );
   };
 
   const moveUp = (navigationMenuItemId: string) =>
@@ -69,13 +70,20 @@ export const useNavigationMenuItemMoveRemove = (
       return;
     }
 
-    await deleteItems([
+    const idsToDelete = [
       navigationMenuItemId,
       ...getNavigationMenuItemDescendantIds({
         items: currentItems,
         ancestorId: navigationMenuItemId,
       }),
-    ]);
+    ];
+
+    if (itemToRemove.type === NavigationMenuItemType.TAB) {
+      await deleteItems(idsToDelete);
+      return;
+    }
+
+    await animateNavigationMenuRowsChange(() => deleteItems(idsToDelete));
   };
 
   const moveToFolder = async (
@@ -124,10 +132,12 @@ export const useNavigationMenuItemMoveRemove = (
         ? Math.max(...itemsInTargetFolder.map((item) => item.position))
         : -1;
 
-    await updateItem(navigationMenuItemId, {
-      parentId: targetFolderId ?? null,
-      position: maxPositionInTarget + 1,
-    });
+    await animateNavigationMenuRowsChange(() =>
+      updateItem(navigationMenuItemId, {
+        parentId: targetFolderId ?? null,
+        position: maxPositionInTarget + 1,
+      }),
+    );
   };
 
   return { items, getSortedSiblings, moveUp, moveDown, remove, moveToFolder };

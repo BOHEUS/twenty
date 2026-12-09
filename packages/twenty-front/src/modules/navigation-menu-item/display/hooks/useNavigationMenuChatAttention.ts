@@ -1,34 +1,39 @@
+import {
+  INBOX_ATTENTION_LEVEL,
+  type InboxAttentionLevel,
+} from 'twenty-shared/ai';
 import { type BuiltInSectionKey } from 'twenty-shared/types';
 import { isBuiltInSectionKey } from 'twenty-shared/utils';
 
-import { useInboxChatAttention } from '@/inbox/hooks/useInboxChatAttention';
-import { useInboxOpenThreadsSummary } from '@/inbox/hooks/useInboxOpenThreadsSummary';
-import { NAVIGATION_MENU_BUILT_IN_SECTIONS } from '@/navigation-menu-item/common/constants/NavigationMenuBuiltInSections';
+import { useInboxAttention } from '@/inbox/hooks/useInboxAttention';
+import { AI_CHAT_BUILT_IN_SECTION_KEYS } from '@/navigation-menu-item/common/constants/AiChatBuiltInSectionKeys';
 import { useNavigationMenuItemsData } from '@/navigation-menu-item/display/hooks/useNavigationMenuItemsData';
 
-const AI_CHAT_BUILT_IN_SECTION_KEYS: BuiltInSectionKey[] =
-  NAVIGATION_MENU_BUILT_IN_SECTIONS.filter(({ isAi }) => isAi).map(
-    ({ key }) => key,
-  );
-
 export const useNavigationMenuChatAttention = () => {
-  const { chatAttention } = useInboxChatAttention();
-  const { unreadOpenThreadCount } = useInboxOpenThreadsSummary();
+  const { total } = useInboxAttention();
   const { workspaceNavigationMenuItems } = useNavigationMenuItemsData();
 
-  const tabIdsWithChatSections = new Set(
+  const hasInboxSection = workspaceNavigationMenuItems.some(
+    ({ builtInSectionKey }) => builtInSectionKey === 'aiChatInbox',
+  );
+  const attentionSectionKeys: BuiltInSectionKey[] = hasInboxSection
+    ? ['aiChatInbox']
+    : AI_CHAT_BUILT_IN_SECTION_KEYS;
+  const tabIdsWithAttentionSection = new Set(
     workspaceNavigationMenuItems.flatMap((item) =>
       isBuiltInSectionKey(item.builtInSectionKey) &&
-      AI_CHAT_BUILT_IN_SECTION_KEYS.includes(item.builtInSectionKey)
+      attentionSectionKeys.includes(item.builtInSectionKey)
         ? [item.parentId ?? null]
         : [],
     ),
   );
 
   return {
-    chatAttention,
-    unreadOpenThreadCount,
-    getTabChatAttention: (tabId: string | null) =>
-      tabIdsWithChatSections.has(tabId) ? chatAttention : null,
+    inboxAttention: total,
+    hasRedChatAttention: total.level === INBOX_ATTENTION_LEVEL.RED,
+    getTabChatAttentionLevel: (tabId: string | null): InboxAttentionLevel =>
+      tabIdsWithAttentionSection.has(tabId)
+        ? total.level
+        : INBOX_ATTENTION_LEVEL.NONE,
   };
 };

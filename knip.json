@@ -87,7 +87,11 @@
       "ignoreDependencies": ["eslint", "eslint-plugin-lingui", "oxlint"]
     },
     "packages/twenty-ui": {
-      "entry": ["scripts/**/*.ts", "docs/**/*.ts"],
+      "entry": [
+        "scripts/**/*.ts",
+        "docs/**/*.ts",
+        "src/components/assistant-avatar/AssistantAvatar/internal/loadStandaloneAssistantAvatarPoseUrl.ts"
+      ],
       "ignore": ["src/styles/abstracts/**"],
       "ignoreDependencies": ["@storybook/addon-coverage", "@swc/core"]
     },
@@ -109,7 +113,7 @@
       "ignoreDependencies": ["@lingui/swc-plugin"]
     },
     "packages/twenty-sdk": {
-      "ignoreDependencies": ["preact", "twenty-ui"]
+      "ignoreDependencies": ["preact"]
     },
     "packages/twenty-website": {
       "entry": ["lingui.config.ts", "wyw-in-js.config.cjs"],
