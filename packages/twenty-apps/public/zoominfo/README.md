@@ -16,6 +16,7 @@ The app authenticates with the OAuth 2.0 client credentials flow against your ow
 - **ZOOMINFO_CLIENT_ID** (required) — the OAuth application's client ID.
 - **ZOOMINFO_CLIENT_SECRET** (required, secret) — the OAuth application's client secret.
 - **ZOOMINFO_CONTACT_MIN_ACCURACY_SCORE** (optional) — an integer from 0 to 100. Contacts matched below this accuracy score are recorded as no-match instead of being written. The command menu item always uses it; workflow nodes use it only when their own minimum accuracy score input is empty. Unset, ZoomInfo applies no floor.
+- **ZOOMINFO_FETCH_TECHNOLOGIES** (optional) - when true, company enrichment also calls ZoomInfo's technologies endpoint for each matched company and stores the product names in **Technologies**. That endpoint takes one company per request and charges one more credit per company. Defaults to false.
 
 ## Matching
 

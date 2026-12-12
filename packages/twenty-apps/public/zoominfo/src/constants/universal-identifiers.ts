@@ -14,7 +14,9 @@ export const ZOOMINFO_LOGIC_FUNCTION_CONSTANTS = {
     universalIdentifier: '5b7123e0-a2d6-4d0a-948d-185f3918a59e',
     path: '/zoominfo/enrich-companies',
   },
-  enrichCompany: { universalIdentifier: 'fc881448-58c5-4f69-bdb0-e6a007bfbc4a' },
+  enrichCompany: {
+    universalIdentifier: 'fc881448-58c5-4f69-bdb0-e6a007bfbc4a',
+  },
   postInstall: { universalIdentifier: '02399ba1-4781-4ed4-8425-295d8afab30d' },
 } as const;
 
@@ -64,6 +66,7 @@ export const ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS = {
     zoomInfoLocationCount: '69731f87-55f1-4099-9c10-4c34b93cb584',
     zoomInfoMetroArea: 'cc241e2a-2cb6-44e2-b005-dee62e9b0373',
     zoomInfoContinent: '0d40e5aa-bfb8-4d96-9605-916781ad5149',
+    zoomInfoParentId: '0a0b5122-0efd-45be-8cce-4b0be088cba6',
     zoomInfoParentName: '119258aa-eeda-4ec0-913e-8cb23e45c550',
     zoomInfoUltimateParentId: '405ad4d4-b742-4e9a-8907-54e2c02fa41e',
     zoomInfoUltimateParentName: '7432b693-f178-4579-aa8a-0f0dc7907a4f',
@@ -76,6 +79,8 @@ export const ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS = {
     zoomInfoMatchStatus: 'f27c56d5-d013-4943-9cc6-745da0ec590e',
     zoomInfoEnrichmentStatus: '6537afbf-aa15-4f60-8f27-ce9018afcb02',
     zoomInfoLastEnrichedAt: '631e0baa-1793-4918-8a15-60affa50d2bc',
+    zoomInfoDepartmentBudgets: '90bf68cb-795b-4416-a5b4-c50e2ff348af',
+    zoomInfoTechnologies: '356e05ae-6213-4b54-932a-c2a76798766f',
     zoomInfoRawPayload: 'ffc15a99-088d-40cb-abe2-61e7d2578aad',
   },
 } as const;

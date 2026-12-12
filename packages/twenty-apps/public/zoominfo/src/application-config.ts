@@ -29,5 +29,11 @@ export default defineApplication({
       type: FieldType.NUMBER,
       isSecret: false,
     },
+    ZOOMINFO_FETCH_TECHNOLOGIES: {
+      description:
+        'Also fetch the technologies each enriched company uses. Costs one more ZoomInfo credit and request per matched company. Defaults to false.',
+      type: FieldType.BOOLEAN,
+      isSecret: false,
+    },
   },
 });

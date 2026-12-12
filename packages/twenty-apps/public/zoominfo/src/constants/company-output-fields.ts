@@ -29,6 +29,7 @@ export const COMPANY_OUTPUT_FIELDS = [
   'recentFundingAmount',
   'recentFundingDate',
   'locationCount',
+  'parentId',
   'parentName',
   'ultimateParentId',
   'ultimateParentName',
@@ -36,5 +37,6 @@ export const COMPANY_OUTPUT_FIELDS = [
   'competitors',
   'employeeGrowth',
   'employeeCountByDepartment',
+  'departmentBudgets',
   'isDefunct',
 ] as const;

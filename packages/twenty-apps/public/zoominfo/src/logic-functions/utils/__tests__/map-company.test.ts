@@ -60,4 +60,22 @@ describe('mapCompany', () => {
     expect(zoomInfo.zoomInfoCompanyId).toBe('344589814');
     expect(zoomInfo.zoomInfoUltimateParentId).toBe('123');
   });
+
+  it('maps the parent id, department budgets and technology products', () => {
+    const { zoomInfo } = mapCompany({
+      parentId: 42,
+      departmentBudgets: { itBudget: 120000, hrBudget: 40000 },
+      technologies: [
+        { product: 'Jupyter', vendor: 'Project Jupyter' },
+        { product: 'Salesforce Sales Cloud', vendor: 'Salesforce' },
+        { vendor: 'Unknown' },
+      ],
+    });
+
+    expect(zoomInfo).toMatchObject({
+      zoomInfoParentId: '42',
+      zoomInfoDepartmentBudgets: { itBudget: 120000, hrBudget: 40000 },
+      zoomInfoTechnologies: ['Jupyter', 'Salesforce Sales Cloud'],
+    });
+  });
 });

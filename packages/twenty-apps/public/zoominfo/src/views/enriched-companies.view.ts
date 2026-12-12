@@ -107,7 +107,8 @@ export default defineView({
     {
       universalIdentifier: '8cfe82d2-5842-4c06-860b-3fe0da5bb9da',
       fieldMetadataUniversalIdentifier:
-        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoRecentFundingAmount,
+        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company
+          .zoomInfoRecentFundingAmount,
       position: 12,
       isVisible: true,
     },
@@ -273,7 +274,8 @@ export default defineView({
     {
       universalIdentifier: 'ce53e9c8-a739-40d7-8a00-b97ee1dd8607',
       fieldMetadataUniversalIdentifier:
-        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoEmployeeCountByDepartment,
+        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company
+          .zoomInfoEmployeeCountByDepartment,
       position: 35,
       isVisible: true,
     },
@@ -292,10 +294,31 @@ export default defineView({
       isVisible: true,
     },
     {
+      universalIdentifier: '3d4ca1f9-8a10-422a-a296-15825658b75c',
+      fieldMetadataUniversalIdentifier:
+        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoParentId,
+      position: 38,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '71d7f4ef-a3dc-406c-9689-3bd5dc19d923',
+      fieldMetadataUniversalIdentifier:
+        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoDepartmentBudgets,
+      position: 39,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '9b69cd5a-7032-4ba8-987e-e270d22aaecc',
+      fieldMetadataUniversalIdentifier:
+        ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoTechnologies,
+      position: 40,
+      isVisible: true,
+    },
+    {
       universalIdentifier: 'f0d2b411-6e55-490b-bf40-1bfd8e9e5c2c',
       fieldMetadataUniversalIdentifier:
         ZOOMINFO_FIELD_UNIVERSAL_IDENTIFIERS.company.zoomInfoRawPayload,
-      position: 38,
+      position: 41,
       isVisible: true,
     },
   ],

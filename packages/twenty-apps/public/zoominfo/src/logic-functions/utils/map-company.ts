@@ -79,6 +79,7 @@ export const mapCompany = (companyData: ZoomInfoCompanyData): MappedRecord => {
     ),
     zoomInfoRecentFundingDate: toIsoDateTime(companyData.recentFundingDate),
 
+    zoomInfoParentId: toIdentifierText(companyData.parentId),
     zoomInfoParentName: toText(companyData.parentName),
     zoomInfoUltimateParentId: toIdentifierText(companyData.ultimateParentId),
     zoomInfoUltimateParentName: toText(companyData.ultimateParentName),
@@ -87,6 +88,10 @@ export const mapCompany = (companyData: ZoomInfoCompanyData): MappedRecord => {
     zoomInfoEmployeeGrowth: toJsonObject(companyData.employeeGrowth),
     zoomInfoEmployeeCountByDepartment: toJsonObject(
       companyData.employeeCountByDepartment,
+    ),
+    zoomInfoDepartmentBudgets: toJsonObject(companyData.departmentBudgets),
+    zoomInfoTechnologies: toStringArray(
+      companyData.technologies?.map((technology) => technology.product),
     ),
   });
 

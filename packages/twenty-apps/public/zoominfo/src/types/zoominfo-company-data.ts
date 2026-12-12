@@ -29,6 +29,7 @@ export type ZoomInfoCompanyData = {
   recentFundingAmount?: number | string | null;
   recentFundingDate?: string | null;
   locationCount?: number | null;
+  parentId?: number | string | null;
   parentName?: string | null;
   ultimateParentId?: number | string | null;
   ultimateParentName?: string | null;
@@ -36,5 +37,8 @@ export type ZoomInfoCompanyData = {
   competitors?: unknown;
   employeeGrowth?: unknown;
   employeeCountByDepartment?: unknown;
+  departmentBudgets?: unknown;
+  // Filled from the separate technologies endpoint, not by company enrich.
+  technologies?: Record<string, unknown>[];
   isDefunct?: boolean | null;
 };
