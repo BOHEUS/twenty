@@ -8,14 +8,13 @@ import { COGNISM_FIELD_UNIVERSAL_IDENTIFIERS } from 'src/constants/universal-ide
 
 export default defineField({
   universalIdentifier:
-    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismPrivacyNotificationSent,
+    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismJobTransitionEvent,
   objectUniversalIdentifier:
     STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.person.universalIdentifier,
-  type: FieldType.BOOLEAN,
-  name: 'cognismPrivacyNotificationSent',
-  label: 'GDPR Notice Sent',
-  description:
-    'Whether Cognism has sent this contact the GDPR privacy notification.',
-  icon: 'IconShieldLock',
+  type: FieldType.RAW_JSON,
+  name: 'cognismJobTransitionEvent',
+  label: 'Job Transition Events',
+  description: 'Recent title changes Cognism reports, from one title to the next.',
+  icon: 'IconArrowsExchange',
   isNullable: true,
 });

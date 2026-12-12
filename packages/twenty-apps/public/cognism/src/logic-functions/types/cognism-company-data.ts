@@ -1,27 +1,31 @@
 import { type CognismLocation } from 'src/logic-functions/types/cognism-location';
-import { type CognismPhoneNumber } from 'src/logic-functions/types/cognism-phone-number';
+import { type CognismMatchInfo } from 'src/logic-functions/types/cognism-match-info';
+
+export type CognismIndustry = {
+  name?: string | null;
+  isPrimary?: boolean | null;
+  naics?: string[] | null;
+  sicUs?: string[] | null;
+  sicUk?: string[] | null;
+};
 
 export type CognismCompanyData = {
-  id?: string | null;
-  redeemId?: string | null;
+  match?: CognismMatchInfo | null;
+  uuid?: string | null;
   name?: string | null;
-  domain?: string | null;
-  website?: string | null;
-  linkedinUrl?: string | null;
-  revenue?: number | null;
-  locations?: CognismLocation[] | null;
-  industries?: unknown;
   description?: string | null;
-  shortDescription?: string | null;
+  headcount?: number | null;
+  revenue?: number | null;
+  revenueExact?: number | null;
   founded?: number | null;
   type?: string | null;
-  sizeFrom?: number | null;
-  sizeTo?: number | null;
-  headcount?: number | null;
-  naics?: unknown;
-  sic?: unknown;
-  officePhoneNumbers?: CognismPhoneNumber[] | null;
-  technologies?: unknown;
+  website?: string | null;
+  linkedInUrl?: string | null;
+  location?: CognismLocation[] | null;
+  industry?: CognismIndustry[] | null;
+  technology?: { name?: string | null }[] | null;
   hiringEvent?: unknown[] | null;
-  lastConfirmed?: string | null;
+  fundingEvent?: unknown[] | null;
+  acquisitionEvent?: unknown[] | null;
+  ipoEvent?: unknown[] | null;
 };

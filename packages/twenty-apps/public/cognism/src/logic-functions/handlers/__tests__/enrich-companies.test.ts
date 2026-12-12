@@ -61,10 +61,10 @@ describe('enrichCompaniesCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         data: {
-          id: 'cognismc',
+          uuid: 'cognismc',
           name: 'Acme Corp',
           website: 'newsite.com',
-          industries: ['Software'],
+          industry: [{ name: 'Software' }],
         },
       },
     ]);

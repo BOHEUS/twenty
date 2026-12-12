@@ -4,41 +4,16 @@ import { buildCompanyMatchKeys } from 'src/logic-functions/utils/build-company-m
 import { type CognismPersonData } from 'src/logic-functions/types/cognism-person-data';
 
 describe('buildCompanyMatchKeys', () => {
-  it('extracts and trims the account identifiers from Cognism data', () => {
-    const keys = buildCompanyMatchKeys({
-      account: {
-        id: '  cognism-account-1 ',
-        domain: 'acme.com',
-        linkedinUrl: 'https://linkedin.com/company/acme',
-        name: 'Acme',
-      },
-    } as CognismPersonData);
-
-    expect(keys).toEqual({
-      cognismId: 'cognism-account-1',
-      website: 'acme.com',
-      linkedinUrl: 'linkedin.com/company/acme',
-      name: 'Acme',
-    });
-  });
-
-  it('falls back to the account website when no domain is returned', () => {
+  it('uses the trimmed employer name Cognism returns', () => {
     expect(
-      buildCompanyMatchKeys({
-        account: { website: 'https://www.acme.com/about' },
-      } as CognismPersonData),
-    ).toEqual({ website: 'acme.com' });
+      buildCompanyMatchKeys({ companyName: '  Acme ' } as CognismPersonData),
+    ).toEqual({ name: 'Acme' });
   });
 
-  it('omits identifiers Cognism did not return or that are blank', () => {
-    expect(
-      buildCompanyMatchKeys({
-        account: { name: '   ', domain: 'acme.com' },
-      } as CognismPersonData),
-    ).toEqual({ website: 'acme.com' });
-  });
-
-  it('returns an empty object when no account identifiers are present', () => {
+  it('returns no keys when the employer name is missing or blank', () => {
     expect(buildCompanyMatchKeys({} as CognismPersonData)).toEqual({});
+    expect(
+      buildCompanyMatchKeys({ companyName: '   ' } as CognismPersonData),
+    ).toEqual({});
   });
 });

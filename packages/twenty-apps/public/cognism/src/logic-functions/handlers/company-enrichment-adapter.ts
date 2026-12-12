@@ -1,4 +1,3 @@
-import { COMPANY_REDEEM_COST_DOLLARS } from 'src/constants/company-redeem-cost-dollars';
 import { buildCompanyMatchedData } from 'src/logic-functions/utils/build-company-matched-data';
 import { enrichCompanies } from 'src/logic-functions/utils/enrich-companies';
 import { extractCompanyMatchParams } from 'src/logic-functions/utils/extract-company-match-params';
@@ -18,7 +17,7 @@ export const companyEnrichmentAdapter: BatchEnrichmentAdapter<
   objectNameSingular: 'Company',
   noIdentifierMessage:
     'No usable identifier (domain, LinkedIn, or name) to match against Cognism.',
-  costPerRedeemDollars: COMPANY_REDEEM_COST_DOLLARS,
+  chargeMatches: async () => undefined,
   readRecords: readCompanies,
   extractParams: extractCompanyMatchParams,
   enrichBatch: enrichCompanies,

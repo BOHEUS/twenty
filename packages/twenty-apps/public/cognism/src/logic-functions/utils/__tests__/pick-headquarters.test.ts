@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { pickHeadquarters } from 'src/logic-functions/utils/pick-headquarters';
 
 describe('pickHeadquarters', () => {
-  it('prefers the location flagged as headquarters', () => {
+  it('prefers the location typed as headquarters', () => {
     expect(
       pickHeadquarters([
-        { city: 'Manchester' },
-        { city: 'London', headquarters: true },
+        { city: 'Manchester', type: 'Branch' },
+        { city: 'London', type: 'HQ' },
       ]),
-    ).toEqual({ city: 'London', headquarters: true });
+    ).toEqual({ city: 'London', type: 'HQ' });
+    expect(
+      pickHeadquarters([{ city: 'Leeds' }, { city: 'Paris', type: 'Headquarters' }]),
+    ).toEqual({ city: 'Paris', type: 'Headquarters' });
   });
 
   it('falls back to the first location when none is flagged', () => {

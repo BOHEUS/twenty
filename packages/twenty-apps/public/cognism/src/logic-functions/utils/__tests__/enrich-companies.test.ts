@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { COGNISM_COMPANY_MATCH_VIEWS } from 'src/constants/cognism-match-views';
 import { enrichCompanies } from 'src/logic-functions/utils/enrich-companies';
 import { runCognismEnrichment } from 'src/logic-functions/utils/run-cognism-enrichment';
 
@@ -14,19 +15,18 @@ describe('enrichCompanies', () => {
     runCognismEnrichmentMock.mockClear();
   });
 
-  it('sends every record to the account endpoints with only the provided criteria', async () => {
+  it('sends each record to company match with the new API field names', async () => {
     await enrichCompanies([
       { domain: 'acme.com', minMatchScore: 70 },
       { cognismId: 'abc' },
     ]);
 
     expect(runCognismEnrichmentMock).toHaveBeenCalledExactlyOnceWith({
-      enrichPath: '/account/enrich',
-      redeemPath: '/account/redeem',
-      collectionKey: 'accounts',
+      path: '/companies/match',
+      views: COGNISM_COMPANY_MATCH_VIEWS,
       requests: [
-        { criteria: { domain: 'acme.com' }, minMatchScore: 70 },
-        { criteria: { id: 'abc' }, minMatchScore: undefined },
+        { criteria: { websites: ['acme.com'] }, minMatchScore: 70 },
+        { criteria: { uuid: 'abc' }, minMatchScore: undefined },
       ],
     });
   });

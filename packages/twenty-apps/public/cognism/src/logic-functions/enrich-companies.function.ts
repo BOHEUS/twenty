@@ -48,7 +48,7 @@ export default defineLogicFunction({
           },
           minMatchScore: {
             type: 'number',
-            label: 'Minimum match score (0-100)',
+            label: 'Minimum match score',
           },
         },
       },

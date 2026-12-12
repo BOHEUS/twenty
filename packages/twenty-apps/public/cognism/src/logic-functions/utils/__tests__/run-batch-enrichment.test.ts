@@ -11,7 +11,6 @@ vi.mock('twenty-sdk/billing', () => ({
   chargeCredits: vi.fn(async () => undefined),
 }));
 
-const FAKE_COST_PER_REDEEM_DOLLARS = 0.1;
 const FAKE_CREDITS_PER_MATCH_MICRO = 120_000;
 
 type FakeNode = {
@@ -107,7 +106,18 @@ const buildHarness = (configs: RecordConfig[]) => {
   const adapter: BatchEnrichmentAdapter<FakeNode, FakeData, FakeParams> = {
     objectNameSingular: 'Test',
     noIdentifierMessage: 'no identifier',
-    costPerRedeemDollars: FAKE_COST_PER_REDEEM_DOLLARS,
+    chargeMatches: async (matchedCount) => {
+      if (matchedCount === 0) {
+        return;
+      }
+
+      await chargeCredits({
+        creditsUsedMicro: matchedCount * FAKE_CREDITS_PER_MATCH_MICRO,
+        operationType: 'CODE_EXECUTION',
+        quantity: matchedCount,
+        resourceContext: 'cognism/test',
+      });
+    },
     readRecords,
     extractParams: ({ node }) =>
       node.hasIdentifier ? { id: node.id } : undefined,
@@ -440,7 +450,7 @@ describe('runBatchEnrichment', () => {
   });
 
   it('chunks large id sets into separate read and Cognism calls', async () => {
-    const ids = Array.from({ length: 150 }, (_unused, index) => `r${index}`);
+    const ids = Array.from({ length: 30 }, (_unused, index) => `r${index}`);
     const harness = buildHarness(ids.map((id) => ({ id })));
 
     const result = await runBatchEnrichment({
@@ -451,7 +461,7 @@ describe('runBatchEnrichment', () => {
 
     expect(harness.readRecords).toHaveBeenCalledTimes(2);
     expect(harness.enrichBatch).toHaveBeenCalledTimes(2);
-    expect(result.matched).toBe(150);
+    expect(result.matched).toBe(30);
   });
 
   it('bills only matched outcomes after the Cognism call', async () => {
@@ -510,7 +520,7 @@ describe('runBatchEnrichment', () => {
   });
 
   it('bills each chunk separately', async () => {
-    const ids = Array.from({ length: 150 }, (_unused, index) => `r${index}`);
+    const ids = Array.from({ length: 30 }, (_unused, index) => `r${index}`);
     const harness = buildHarness(ids.map((id) => ({ id })));
 
     await runBatchEnrichment({
@@ -523,15 +533,15 @@ describe('runBatchEnrichment', () => {
     expect(chargeCredits).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
-        creditsUsedMicro: 100 * FAKE_CREDITS_PER_MATCH_MICRO,
-        quantity: 100,
+        creditsUsedMicro: 25 * FAKE_CREDITS_PER_MATCH_MICRO,
+        quantity: 25,
       }),
     );
     expect(chargeCredits).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        creditsUsedMicro: 50 * FAKE_CREDITS_PER_MATCH_MICRO,
-        quantity: 50,
+        creditsUsedMicro: 5 * FAKE_CREDITS_PER_MATCH_MICRO,
+        quantity: 5,
       }),
     );
   });

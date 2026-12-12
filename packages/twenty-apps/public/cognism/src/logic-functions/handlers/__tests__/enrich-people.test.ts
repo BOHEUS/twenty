@@ -80,11 +80,11 @@ describe('enrichPeopleCore', () => {
 
     await expect(
       enrichPeopleCore({
-        input: { records: [{ id: 'p1' }], minMatchScore: 101 },
+        input: { records: [{ id: 'p1' }], minMatchScore: -1 },
         client,
       }),
     ).rejects.toThrow(
-      'Minimum match score must be an integer between 0 and 100.',
+      'Minimum match score must be a number of 0 or more.',
     );
 
     expect(enrichPeopleMock).not.toHaveBeenCalled();
@@ -98,12 +98,12 @@ describe('enrichPeopleCore', () => {
         httpStatus: 200,
         matchScore: 8,
         data: {
-          id: 'cognism1',
+          uuid: 'cognism1',
           firstName: 'Jane',
           lastName: 'Doe',
-          email: { address: 'jane@acme.com' },
-          jobTitle: 'CEO',
-          linkedinUrl: 'https://linkedin.com/in/new',
+          contacts: { email: { handle: 'jane@acme.com' } },
+          title: 'CEO',
+          linkedin: 'https://linkedin.com/in/new',
         },
       },
     ]);
@@ -126,7 +126,7 @@ describe('enrichPeopleCore', () => {
     expect(captured.updatePerson?.cognismMatchScore).toBe(8);
     expect(typeof captured.updatePerson?.cognismLastEnrichedAt).toBe('string');
     expect(captured.updatePerson?.cognismRawPayload).toMatchObject({
-      id: 'cognism1',
+      uuid: 'cognism1',
     });
     expect('linkedinLink' in (captured.updatePerson ?? {})).toBe(false);
   });
@@ -138,9 +138,9 @@ describe('enrichPeopleCore', () => {
         httpStatus: 200,
         matchScore: 8,
         data: {
-          id: 'cognism1',
-          email: { address: 'jane@acme.com' },
-          account: { name: 'Acme', domain: 'acme.com' },
+          uuid: 'cognism1',
+          contacts: { email: { handle: 'jane@acme.com' } },
+          companyName: 'Acme',
         },
       },
     ]);
@@ -163,9 +163,9 @@ describe('enrichPeopleCore', () => {
         httpStatus: 200,
         matchScore: 8,
         data: {
-          id: 'cognism1',
-          email: { address: 'jane@acme.com' },
-          account: { name: 'Acme' },
+          uuid: 'cognism1',
+          contacts: { email: { handle: 'jane@acme.com' } },
+          companyName: 'Acme',
         },
       },
     ]);
@@ -188,7 +188,7 @@ describe('enrichPeopleCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         matchScore: 5,
-        data: { id: 'cognism1', jobTitle: 'CEO' },
+        data: { uuid: 'cognism1', title: 'CEO' },
       },
     ]);
     const captured: Captured = {};
@@ -247,7 +247,7 @@ describe('enrichPeopleCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         matchScore: 5,
-        data: { id: 'cognism1', jobTitle: 'CEO' },
+        data: { uuid: 'cognism1', title: 'CEO' },
       },
     ]);
     const captured: Captured = {};
@@ -273,7 +273,7 @@ describe('enrichPeopleCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         matchScore: 8,
-        data: { id: 'cognism1', firstName: 'Jane', jobTitle: 'CEO' },
+        data: { uuid: 'cognism1', firstName: 'Jane', title: 'CEO' },
       },
     ]);
     const captured: Captured = {};

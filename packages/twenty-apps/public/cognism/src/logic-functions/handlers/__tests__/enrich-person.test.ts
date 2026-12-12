@@ -58,10 +58,10 @@ describe('enrichPersonCore', () => {
         httpStatus: 200,
         matchScore: 8,
         data: {
-          id: 'cognism1',
+          uuid: 'cognism1',
           firstName: 'Jane',
           lastName: 'Doe',
-          jobTitle: 'CEO',
+          title: 'CEO',
         },
       },
     ]);
@@ -124,7 +124,7 @@ describe('enrichPersonCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         matchScore: 5,
-        data: { id: 'cognism1', jobTitle: 'CEO' },
+        data: { uuid: 'cognism1', title: 'CEO' },
       },
     ]);
     const captured: Captured = {};
@@ -147,7 +147,7 @@ describe('enrichPersonCore', () => {
         outcome: 'matched',
         httpStatus: 200,
         matchScore: 8,
-        data: { id: 'cognism1', firstName: 'Jane', jobTitle: 'CEO' },
+        data: { uuid: 'cognism1', firstName: 'Jane', title: 'CEO' },
       },
     ]);
     const captured: Captured = {};

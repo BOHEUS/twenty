@@ -4,30 +4,27 @@
 
 ## ✨ What you get
 
-- **+15 rich fields** per Person and Company — management level, job function, work history, education, firmographics, tech stack, hiring signals & more
+- **People:** name, email, phone numbers, job title and LinkedIn on the standard fields, plus seniority, department, location, email quality, every phone number with its quality and do-not-call flags, skills, education, past companies, and job join, leave and title-change events
+- **Companies:** name, domain, LinkedIn, revenue and headquarters address on the standard fields, plus description, type, founded year, headcount and size range, industries with their NAICS and SIC codes, technologies, office locations and phones, and hiring, funding, acquisition and IPO events
 - **Run it anywhere** — from the command menu, as a workflow step, or straight from AI chat
-- **Smart matching** — finds the right profile from a LinkedIn URL, email, domain or name, and only writes confident matches
-- **Compliance-aware** — the GDPR notification flag and per-number do-not-call flags are stored alongside the contact
+- **Smart matching** — finds the right profile from a LinkedIn URL, email, Cognism id, or a name with its company, and only writes confident matches
 
 ## 💳 Billing
 
-Cognism charges on redeem, not on search, so **previews are free and you only pay for records whose full profile was returned.** Not found and skipped records cost nothing.
+Cognism spends a credit on a person the first time it is matched, and nothing on misses or company matches, which use the search tokens of your subscription. The app bills Twenty credits the same way:
 
-- **Contact redeem:** $0.25
-- **Account redeem:** $0.10
+- **Matched person:** $0.25
+- **Company, not found or skipped:** free
 
 ## 🔑 Setup
 
-Set `COGNISM_API_KEY` in Settings → Apps. The key needs Enrich and Redeem entitlements on your Cognism contract; fields outside your entitlements come back empty.
+A server admin creates an application in Cognism under **Settings > M2M Connect**, then sets its `COGNISM_CLIENT_ID` and `COGNISM_CLIENT_SECRET` on the Cognism app. The secret is shown only once in Cognism.
 
 ## 🧭 How it works
 
-Cognism is a two-step API. The app runs both steps for you:
+The app calls Cognism's match API (`POST /persons/match` and `POST /companies/match`) once per record, five at a time, and gets the full profile back in the same response. Access tokens come from Cognism's client credentials flow and are refreshed when they expire.
 
-1. **Enrich** previews the matches for the identifiers on your record and returns a `redeemId` and a `matchScore` for each.
-2. **Redeem** exchanges the ids for the full profiles, in batches of 20.
-
-Set **Minimum match score** (0-100) on the workflow step or tool call to skip weak matches before they are redeemed — and before they are billed.
+Set **Minimum match score** on the workflow step or tool call to skip weak matches before they are written. Cognism's match score is raw and unnormalised, so pick the threshold from the scores the app stores in **Match Score**.
 
 ## 📋 Actions
 
@@ -42,4 +39,4 @@ Each action takes an **Update fields** mode: overwrite existing values, fill onl
 
 ## 🔗 Linking people to companies
 
-When an enriched Person has no Company, the app matches the returned account by Cognism id, domain, LinkedIn URL, then name, and creates the Company if none exists.
+When an enriched Person has no Company, the app matches the employer Cognism returns by name, and creates the Company if none exists.

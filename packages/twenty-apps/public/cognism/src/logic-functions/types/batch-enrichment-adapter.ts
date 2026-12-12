@@ -11,7 +11,7 @@ export type BatchEnrichmentAdapter<
 > = {
   objectNameSingular: string;
   noIdentifierMessage: string;
-  costPerRedeemDollars: number;
+  chargeMatches: (matchedCount: number) => Promise<void>;
   readRecords: (args: {
     client: CoreApiClient;
     recordIds: string[];

@@ -8,13 +8,13 @@ import { COGNISM_FIELD_UNIVERSAL_IDENTIFIERS } from 'src/constants/universal-ide
 
 export default defineField({
   universalIdentifier:
-    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismShortDescription,
+    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismIpoEvents,
   objectUniversalIdentifier:
     STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.company.universalIdentifier,
-  type: FieldType.TEXT,
-  name: 'cognismShortDescription',
-  label: 'Short Description',
-  description: 'Short company description returned by Cognism.',
-  icon: 'IconFileText',
+  type: FieldType.RAW_JSON,
+  name: 'cognismIpoEvents',
+  label: 'IPO Events',
+  description: 'Public offerings Cognism reports for the company.',
+  icon: 'IconChartLine',
   isNullable: true,
 });

@@ -107,13 +107,6 @@ export default defineView({
       isVisible: true,
     },
     {
-      universalIdentifier: '0010d810-1f52-4a46-bda1-3094eaf6f202',
-      fieldMetadataUniversalIdentifier:
-        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismShortDescription,
-      position: 12,
-      isVisible: true,
-    },
-    {
       universalIdentifier: 'd7e75029-3201-4a2a-ae86-00a01e645fb2',
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismDescription,
@@ -163,13 +156,6 @@ export default defineView({
       isVisible: true,
     },
     {
-      universalIdentifier: 'c3346307-67a3-45c6-8fb6-5f9db187be27',
-      fieldMetadataUniversalIdentifier:
-        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismLastConfirmed,
-      position: 20,
-      isVisible: true,
-    },
-    {
       universalIdentifier: 'dea7fcb5-600a-4e21-92da-988531736898',
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismLastEnrichedAt,
@@ -181,13 +167,6 @@ export default defineView({
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismId,
       position: 22,
-      isVisible: true,
-    },
-    {
-      universalIdentifier: '442592f0-a17a-422c-b887-a43cdfbbf76c',
-      fieldMetadataUniversalIdentifier:
-        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismRedeemId,
-      position: 23,
       isVisible: true,
     },
     {
@@ -283,6 +262,27 @@ export default defineView({
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismRawPayload,
       position: 35,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '7d967c9b-bb0e-4d95-b42f-d12c6414da81',
+      fieldMetadataUniversalIdentifier:
+        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismFundingEvents,
+      position: 36,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '1dec80fb-dc24-47c9-9f34-39e8127f814d',
+      fieldMetadataUniversalIdentifier:
+        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismAcquisitionEvents,
+      position: 37,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '0eeeb3e0-39ed-4bb6-9c9f-1165347a81ca',
+      fieldMetadataUniversalIdentifier:
+        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismIpoEvents,
+      position: 38,
       isVisible: true,
     },
   ],

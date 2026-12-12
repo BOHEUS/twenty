@@ -1,5 +1,5 @@
-import { PERSON_REDEEM_COST_DOLLARS } from 'src/constants/person-redeem-cost-dollars';
 import { buildPersonMatchedData } from 'src/logic-functions/utils/build-person-matched-data';
+import { chargeMatchedPeople } from 'src/logic-functions/utils/charge-matched-people';
 import { enrichPeople } from 'src/logic-functions/utils/enrich-people';
 import { extractPersonMatchParams } from 'src/logic-functions/utils/extract-person-match-params';
 import { readPeople } from 'src/logic-functions/utils/read-people';
@@ -18,7 +18,7 @@ export const personEnrichmentAdapter: BatchEnrichmentAdapter<
   objectNameSingular: 'Person',
   noIdentifierMessage:
     'No usable identifier (email, LinkedIn, Cognism id, or name paired with a company) to match against Cognism.',
-  costPerRedeemDollars: PERSON_REDEEM_COST_DOLLARS,
+  chargeMatches: chargeMatchedPeople,
   readRecords: readPeople,
   extractParams: extractPersonMatchParams,
   enrichBatch: enrichPeople,

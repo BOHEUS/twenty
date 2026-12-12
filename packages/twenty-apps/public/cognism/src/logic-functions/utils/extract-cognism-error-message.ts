@@ -1,44 +1,27 @@
-import { isArray, isNonEmptyString, isObject, isString } from '@sniptt/guards';
+import { isArray, isNonEmptyString, isObject } from '@sniptt/guards';
 
-import { isDefined } from 'src/logic-functions/data/is-defined';
-
-const extractMessageFromValue = (messageValue: unknown): string | undefined => {
-  if (isNonEmptyString(messageValue)) {
-    return messageValue;
-  }
-
-  if (isArray(messageValue)) {
-    const joinedMessages = messageValue.filter(isString).join('; ');
-
-    return isNonEmptyString(joinedMessages) ? joinedMessages : undefined;
-  }
-
-  return undefined;
-};
-
+// Cognism answers errors with an array of { key, code, msg, ctx }
 export const extractCognismErrorMessage = ({
   json,
   httpStatus,
 }: {
-  json: Record<string, unknown>;
+  json: unknown;
   httpStatus: number;
 }): string => {
-  const errorField = json.error;
+  const entries = isArray(json) ? json : [json];
 
-  if (isObject(errorField)) {
-    const messageFromErrorObject = extractMessageFromValue(
-      (errorField as Record<string, unknown>).message,
-    );
-    if (isDefined(messageFromErrorObject)) {
-      return messageFromErrorObject;
-    }
+  const messages = entries
+    .map((entry) =>
+      isObject(entry) ? (entry as Record<string, unknown>).msg : undefined,
+    )
+    .filter(isNonEmptyString);
+
+  if (messages.length > 0) {
+    return messages.join('; ');
   }
 
-  const messageFromTopLevelField =
-    extractMessageFromValue(errorField) ??
-    extractMessageFromValue(json.message);
-  if (isDefined(messageFromTopLevelField)) {
-    return messageFromTopLevelField;
+  if (isObject(json) && isNonEmptyString((json as Record<string, unknown>).message)) {
+    return (json as Record<string, unknown>).message as string;
   }
 
   return `Cognism request failed (HTTP ${httpStatus}).`;

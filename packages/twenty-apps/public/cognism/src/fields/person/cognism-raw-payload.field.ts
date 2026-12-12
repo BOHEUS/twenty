@@ -14,7 +14,7 @@ export default defineField({
   type: FieldType.RAW_JSON,
   name: 'cognismRawPayload',
   label: 'Cognism Raw Payload',
-  description: 'Full Cognism contact redeem response.',
+  description: 'Full Cognism person match response.',
   icon: 'IconBraces',
   isNullable: true,
 });

@@ -107,9 +107,9 @@ describe('extractPersonMatchParams', () => {
     expect(() =>
       extractPersonMatchParams({
         node: PERSON_NODE_MOCK,
-        input: { records: [], minMatchScore: 101 },
+        input: { records: [], minMatchScore: -1 },
       }),
-    ).toThrow('Minimum match score must be an integer between 0 and 100.');
+    ).toThrow('Minimum match score must be a number of 0 or more.');
   });
 
   it('returns undefined when there is no usable identifier', () => {

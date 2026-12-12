@@ -1,145 +1,94 @@
-import { isNumber } from '@sniptt/guards';
+import { isNumber, isObject } from '@sniptt/guards';
 
-import { COGNISM_REDEEM_BATCH_SIZE } from 'src/constants/cognism-redeem-batch-size';
+import { COGNISM_MATCH_CONCURRENCY } from 'src/constants/cognism-match-concurrency';
 import { chunk } from 'src/logic-functions/utils/chunk';
-import { extractCognismItems } from 'src/logic-functions/utils/extract-cognism-items';
-import { parseCognismMatch } from 'src/logic-functions/utils/parse-cognism-match';
-import { postCognismRedeem } from 'src/logic-functions/utils/post-cognism-redeem';
 import { postCognismRequest } from 'src/logic-functions/utils/post-cognism-request';
 import { type CognismEnrichResult } from 'src/logic-functions/types/cognism-enrich-result';
-import { isDefined } from 'src/logic-functions/data/is-defined';
+import { type CognismMatchInfo } from 'src/logic-functions/types/cognism-match-info';
 
 export type CognismEnrichmentRequest = {
   criteria: Record<string, unknown>;
   minMatchScore?: number;
 };
 
-export const runCognismEnrichment = async <TData>({
-  enrichPath,
-  redeemPath,
-  collectionKey,
+const matchOne = async <TData extends { match?: CognismMatchInfo | null }>({
+  path,
+  views,
+  request,
+}: {
+  path: string;
+  views: readonly string[];
+  request: CognismEnrichmentRequest;
+}): Promise<CognismEnrichResult<TData>> => {
+  const outcome = await postCognismRequest({
+    path,
+    views,
+    body: request.criteria,
+  });
+
+  if (!outcome.ok) {
+    return {
+      outcome: 'error',
+      httpStatus: outcome.httpStatus,
+      message: outcome.message,
+    };
+  }
+
+  if (!isObject(outcome.json)) {
+    return {
+      outcome: 'error',
+      httpStatus: outcome.httpStatus,
+      message: `Cognism returned an unexpected match payload (HTTP ${outcome.httpStatus}).`,
+    };
+  }
+
+  const data = outcome.json as TData;
+  const matchScore = isNumber(data.match?.score) ? data.match.score : undefined;
+
+  if (data.match?.status !== 'MATCHED') {
+    return { outcome: 'not_found', httpStatus: outcome.httpStatus };
+  }
+
+  if (
+    isNumber(request.minMatchScore) &&
+    (!isNumber(matchScore) || matchScore < request.minMatchScore)
+  ) {
+    return { outcome: 'not_found', httpStatus: outcome.httpStatus };
+  }
+
+  return {
+    outcome: 'matched',
+    httpStatus: outcome.httpStatus,
+    matchScore,
+    data,
+  };
+};
+
+export const runCognismEnrichment = async <
+  TData extends { match?: CognismMatchInfo | null },
+>({
+  path,
+  views,
   requests,
 }: {
-  enrichPath: string;
-  redeemPath: string;
-  collectionKey: string;
+  path: string;
+  views: readonly string[];
   requests: CognismEnrichmentRequest[];
 }): Promise<CognismEnrichResult<TData>[]> => {
-  if (requests.length === 0) {
-    return [];
-  }
+  const results: CognismEnrichResult<TData>[] = [];
 
-  const failAll = ({
-    message,
-    httpStatus,
-  }: {
-    message: string;
-    httpStatus: number;
-  }): CognismEnrichResult<TData>[] =>
-    requests.map(() => ({ outcome: 'error', httpStatus, message }));
-
-  const enrichOutcome = await postCognismRequest({
-    path: enrichPath,
-    body: { [collectionKey]: requests.map((request) => request.criteria) },
-  });
-
-  if (!enrichOutcome.ok) {
-    return failAll({
-      message: enrichOutcome.message,
-      httpStatus: enrichOutcome.httpStatus,
-    });
-  }
-
-  const enrichItems = extractCognismItems(enrichOutcome.json);
-
-  if (!isDefined(enrichItems)) {
-    return failAll({
-      message: `Cognism returned an unexpected enrich payload (HTTP ${enrichOutcome.httpStatus}).`,
-      httpStatus: enrichOutcome.httpStatus,
-    });
-  }
-
-  if (enrichItems.length !== requests.length) {
-    return failAll({
-      message: `Cognism returned ${enrichItems.length} enrich results for ${requests.length} requests (HTTP ${enrichOutcome.httpStatus}).`,
-      httpStatus: enrichOutcome.httpStatus,
-    });
-  }
-
-  const httpStatus = enrichOutcome.httpStatus;
-  const matchScoreByRedeemId = new Map<string, number | undefined>();
-  const redeemIdByIndex = requests.map((request, index) => {
-    const match = parseCognismMatch(enrichItems[index]);
-
-    if (!isDefined(match) || !isDefined(match.redeemId)) {
-      return undefined;
-    }
-
-    const matchScore = isNumber(match.matchScore)
-      ? match.matchScore
-      : undefined;
-    const minMatchScore = request.minMatchScore;
-
-    if (
-      isNumber(minMatchScore) &&
-      (!isNumber(matchScore) || matchScore < minMatchScore)
-    ) {
-      return undefined;
-    }
-
-    matchScoreByRedeemId.set(match.redeemId, matchScore);
-
-    return match.redeemId;
-  });
-
-  const uniqueRedeemIds = Array.from(
-    new Set(redeemIdByIndex.filter(isDefined)),
-  );
-
-  const dataByRedeemId = new Map<string, TData>();
-  const redeemErrorByRedeemId = new Map<string, string>();
-
-  for (const redeemIdsChunk of chunk({
-    items: uniqueRedeemIds,
-    size: COGNISM_REDEEM_BATCH_SIZE,
+  for (const requestsChunk of chunk({
+    items: requests,
+    size: COGNISM_MATCH_CONCURRENCY,
   })) {
-    const redeemOutcome = await postCognismRedeem<TData>({
-      path: redeemPath,
-      redeemIds: redeemIdsChunk,
-    });
-
-    if (!redeemOutcome.ok) {
-      for (const redeemId of redeemIdsChunk) {
-        redeemErrorByRedeemId.set(redeemId, redeemOutcome.message);
-      }
-      continue;
-    }
-
-    for (const [redeemId, data] of redeemOutcome.dataByRedeemId) {
-      dataByRedeemId.set(redeemId, data);
-    }
+    results.push(
+      ...(await Promise.all(
+        requestsChunk.map((request) =>
+          matchOne<TData>({ path, views, request }),
+        ),
+      )),
+    );
   }
 
-  return redeemIdByIndex.map((redeemId) => {
-    if (!isDefined(redeemId)) {
-      return { outcome: 'not_found', httpStatus };
-    }
-
-    const redeemError = redeemErrorByRedeemId.get(redeemId);
-    if (isDefined(redeemError)) {
-      return { outcome: 'error', httpStatus, message: redeemError };
-    }
-
-    const data = dataByRedeemId.get(redeemId);
-    if (!isDefined(data)) {
-      return { outcome: 'not_found', httpStatus };
-    }
-
-    return {
-      outcome: 'matched',
-      httpStatus,
-      matchScore: matchScoreByRedeemId.get(redeemId),
-      data,
-    };
-  });
+  return results;
 };

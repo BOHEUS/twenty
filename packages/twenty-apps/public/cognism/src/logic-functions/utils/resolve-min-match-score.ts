@@ -3,9 +3,6 @@ import { isNumber } from '@sniptt/guards';
 import { CognismInvalidInputError } from 'src/logic-functions/errors/cognism-invalid-input-error';
 import { isDefined } from 'src/logic-functions/data/is-defined';
 
-const MIN_MATCH_SCORE = 0;
-const MAX_MATCH_SCORE = 100;
-
 export const resolveMinMatchScore = (
   inputMinMatchScore?: number,
 ): number | undefined => {
@@ -13,15 +10,10 @@ export const resolveMinMatchScore = (
     return undefined;
   }
 
-  const isWithinRange =
-    isNumber(inputMinMatchScore) &&
-    Number.isInteger(inputMinMatchScore) &&
-    inputMinMatchScore >= MIN_MATCH_SCORE &&
-    inputMinMatchScore <= MAX_MATCH_SCORE;
-
-  if (!isWithinRange) {
+  // Cognism's match score is raw and unnormalised, so only its sign is checked
+  if (!isNumber(inputMinMatchScore) || !Number.isFinite(inputMinMatchScore) || inputMinMatchScore < 0) {
     throw new CognismInvalidInputError(
-      `Minimum match score must be an integer between ${MIN_MATCH_SCORE} and ${MAX_MATCH_SCORE}.`,
+      'Minimum match score must be a number of 0 or more.',
     );
   }
 

@@ -16,11 +16,11 @@ describe('buildPersonMatchedData', () => {
       outcome: {
         matchScore: 8,
         data: {
-          id: 'cognism1',
+          uuid: 'cognism1',
           firstName: 'Jane',
           lastName: 'Doe',
-          email: { address: 'jane@acme.com' },
-          jobTitle: 'CEO',
+          contacts: { email: { handle: 'jane@acme.com' } },
+          title: 'CEO',
         },
       },
       enrichedAt: ENRICHED_AT,
@@ -48,7 +48,7 @@ describe('buildPersonMatchedData', () => {
     const { persistData } = await buildPersonMatchedData({
       client,
       node: { ...PERSON_NODE_MOCK, jobTitle: 'Existing Title' },
-      outcome: { matchScore: 8, data: { id: 'cognism1', jobTitle: 'CEO' } },
+      outcome: { matchScore: 8, data: { uuid: 'cognism1', title: 'CEO' } },
       enrichedAt: ENRICHED_AT,
       companyIdByMatchKeyCache: new Map(),
       overrideExistingValues: true,
@@ -70,9 +70,9 @@ describe('buildPersonMatchedData', () => {
       outcome: {
         matchScore: 8,
         data: {
-          id: 'cognism1',
-          email: { address: 'jane@acme.com' },
-          account: { name: 'Acme', domain: 'acme.com' },
+          uuid: 'cognism1',
+          contacts: { email: { handle: 'jane@acme.com' } },
+          companyName: 'Acme',
         },
       },
       enrichedAt: ENRICHED_AT,
@@ -96,10 +96,10 @@ describe('buildPersonMatchedData', () => {
       outcome: {
         matchScore: 8,
         data: {
-          id: 'cognism1',
+          uuid: 'cognism1',
           firstName: 'Jane',
-          jobTitle: 'CEO',
-          account: { name: 'Acme', domain: 'acme.com' },
+          title: 'CEO',
+          companyName: 'Acme',
         },
       },
       enrichedAt: ENRICHED_AT,

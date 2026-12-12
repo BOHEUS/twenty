@@ -8,13 +8,13 @@ import { COGNISM_FIELD_UNIVERSAL_IDENTIFIERS } from 'src/constants/universal-ide
 
 export default defineField({
   universalIdentifier:
-    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismLastConfirmed,
+    COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.company.cognismFundingEvents,
   objectUniversalIdentifier:
     STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.company.universalIdentifier,
-  type: FieldType.DATE_TIME,
-  name: 'cognismLastConfirmed',
-  label: 'Last Confirmed',
-  description: 'Date Cognism last confirmed this account record.',
-  icon: 'IconCalendarCheck',
+  type: FieldType.RAW_JSON,
+  name: 'cognismFundingEvents',
+  label: 'Funding Events',
+  description: 'Funding rounds Cognism reports for the company.',
+  icon: 'IconCoin',
   isNullable: true,
 });

@@ -4,15 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { findOrCreateCurrentCompany } from 'src/logic-functions/utils/find-or-create-current-company';
 import { type CognismPersonData } from 'src/logic-functions/types/cognism-person-data';
 
-type CompanyQueryRequest = {
-  companies: { __args: { filter: Record<string, unknown> } };
-};
 type CreateCompanyRequest = {
   createCompany: { __args: { data: Record<string, unknown> } };
 };
 
-const filterOf = (request: unknown) =>
-  (request as CompanyQueryRequest).companies.__args.filter;
 const createDataOf = (request: unknown) =>
   (request as CreateCompanyRequest).createCompany.__args.data;
 
@@ -35,7 +30,7 @@ describe('findOrCreateCurrentCompany', () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  it('links an existing company matched by cognismId alone', async () => {
+  it('links an existing company matched by the employer name', async () => {
     const query = vi.fn(() =>
       Promise.resolve({
         companies: { edges: [{ node: { id: 'co-existing' } }] },
@@ -46,27 +41,11 @@ describe('findOrCreateCurrentCompany', () => {
 
     const result = await findOrCreateCurrentCompany({
       client,
-      personData: { account: { id: 'cognism-co-1' } as CognismPersonData },
+      personData: { companyName: 'Acme' } as CognismPersonData,
       companyIdByMatchKeyCache: newCache(),
     });
 
     expect(result).toBe('co-existing');
-    expect(mutation).not.toHaveBeenCalled();
-  });
-
-  it('attempts a cognismId match but does not create without a name or website', async () => {
-    const query = vi.fn(() => Promise.resolve({ companies: { edges: [] } }));
-    const mutation = vi.fn();
-    const client = { query, mutation } as unknown as CoreApiClient;
-
-    const result = await findOrCreateCurrentCompany({
-      client,
-      personData: { account: { id: 'cognism-co-1' } as CognismPersonData },
-      companyIdByMatchKeyCache: newCache(),
-    });
-
-    expect(result).toBeUndefined();
-    expect(query).toHaveBeenCalled();
     expect(mutation).not.toHaveBeenCalled();
   });
 
@@ -82,7 +61,7 @@ describe('findOrCreateCurrentCompany', () => {
     const result = await findOrCreateCurrentCompany({
       client,
       personData: {
-        account: { name: 'Acme' },
+        companyName: 'Acme',
       } as CognismPersonData,
       companyIdByMatchKeyCache: newCache(),
     });
@@ -104,7 +83,7 @@ describe('findOrCreateCurrentCompany', () => {
     const result = await findOrCreateCurrentCompany({
       client,
       personData: {
-        account: { id: 'cognism-co-2', name: 'Acme', domain: 'acme.com' },
+        companyName: 'Acme',
       } as CognismPersonData,
       companyIdByMatchKeyCache: newCache(),
     });
@@ -112,7 +91,6 @@ describe('findOrCreateCurrentCompany', () => {
     expect(result).toBe('co-new');
     expect(createdData).toMatchObject({
       name: 'Acme',
-      cognismId: 'cognism-co-2',
     });
   });
 
@@ -125,7 +103,7 @@ describe('findOrCreateCurrentCompany', () => {
       findOrCreateCurrentCompany({
         client,
         personData: {
-          account: { name: 'Acme' },
+          companyName: 'Acme',
         } as CognismPersonData,
         companyIdByMatchKeyCache: newCache(),
       }),
@@ -134,9 +112,9 @@ describe('findOrCreateCurrentCompany', () => {
 
   it('re-finds the winner when a concurrent create hits a unique violation', async () => {
     let created = false;
-    const query = vi.fn((request: unknown) =>
+    const query = vi.fn(() =>
       Promise.resolve(
-        created && 'cognismId' in filterOf(request)
+        created
           ? { companies: { edges: [{ node: { id: 'co-race' } }] } }
           : { companies: { edges: [] } },
       ),
@@ -153,7 +131,7 @@ describe('findOrCreateCurrentCompany', () => {
     const result = await findOrCreateCurrentCompany({
       client,
       personData: {
-        account: { id: 'cognism-co-3', name: 'Acme' },
+        companyName: 'Acme',
       } as CognismPersonData,
       companyIdByMatchKeyCache: newCache(),
     });
@@ -170,7 +148,7 @@ describe('findOrCreateCurrentCompany', () => {
       findOrCreateCurrentCompany({
         client,
         personData: {
-          account: { name: 'Acme' },
+          companyName: 'Acme',
         } as CognismPersonData,
         companyIdByMatchKeyCache: newCache(),
       }),
@@ -187,7 +165,7 @@ describe('findOrCreateCurrentCompany', () => {
     const client = { query, mutation } as unknown as CoreApiClient;
     const companyIdByMatchKeyCache = newCache();
     const personData = {
-      account: { name: 'Acme', domain: 'acme.com' },
+      companyName: 'Acme',
     } as CognismPersonData;
 
     const first = await findOrCreateCurrentCompany({

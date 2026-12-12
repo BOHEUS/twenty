@@ -143,14 +143,6 @@ export default defineView({
       isVisible: true,
     },
     {
-      universalIdentifier: '64353457-772c-4430-a118-7710b806e358',
-      fieldMetadataUniversalIdentifier:
-        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person
-          .cognismPrivacyNotificationSent,
-      position: 17,
-      isVisible: true,
-    },
-    {
       universalIdentifier: 'e261063d-9406-4241-8caa-0294cc9dc76a',
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismEnrichmentStatus,
@@ -162,13 +154,6 @@ export default defineView({
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismMatchScore,
       position: 19,
-      isVisible: true,
-    },
-    {
-      universalIdentifier: '80df35dc-fa97-406b-ae01-3c4de86af7f0',
-      fieldMetadataUniversalIdentifier:
-        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismLastConfirmed,
-      position: 20,
       isVisible: true,
     },
     {
@@ -269,6 +254,13 @@ export default defineView({
       fieldMetadataUniversalIdentifier:
         COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismRawPayload,
       position: 33,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '778a52be-c358-41f0-acf0-8fae143a5616',
+      fieldMetadataUniversalIdentifier:
+        COGNISM_FIELD_UNIVERSAL_IDENTIFIERS.person.cognismJobTransitionEvent,
+      position: 34,
       isVisible: true,
     },
   ],

@@ -4,7 +4,6 @@ import { buildErrorResult } from 'src/logic-functions/utils/build-error-result';
 import { buildMatchedResult } from 'src/logic-functions/utils/build-matched-result';
 import { buildNotFoundResult } from 'src/logic-functions/utils/build-not-found-result';
 import { buildSkippedResult } from 'src/logic-functions/utils/build-skipped-result';
-import { chargeRedeemedEnrichments } from 'src/logic-functions/utils/charge-redeemed-enrichments';
 import { INTERNAL_BOOKKEEPING_FIELDS } from 'src/logic-functions/utils/internal-field-names';
 import { nowIso } from 'src/logic-functions/utils/now-iso';
 import { resolveUpdateFieldsMode } from 'src/logic-functions/utils/resolve-update-fields-mode';
@@ -294,13 +293,11 @@ export const enrichChunk = async <
     return;
   }
 
-  await chargeRedeemedEnrichments({
-    redeemedCount: cognismEnrichmentOutcomes.filter(
+  await adapter.chargeMatches(
+    cognismEnrichmentOutcomes.filter(
       (enrichmentOutcome) => enrichmentOutcome?.outcome === 'matched',
     ).length,
-    costPerRedeemDollars: adapter.costPerRedeemDollars,
-    resourceContext: `cognism/${adapter.objectNameSingular.toLowerCase()}`,
-  });
+  );
 
   const notFoundRecordIds: string[] = [];
   const matchedRecords: MatchedRecord[] = [];

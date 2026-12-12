@@ -4,7 +4,7 @@ import { COGNISM_COMPANY_DATA_MOCK } from 'src/logic-functions/__mocks__/cognism
 import { mapCompany } from 'src/logic-functions/utils/map-company';
 
 describe('mapCompany', () => {
-  it('maps standard fields', () => {
+  it('maps standard fields, preferring the exact revenue', () => {
     const { standard } = mapCompany(COGNISM_COMPANY_DATA_MOCK);
 
     expect(standard.name).toBe('Acme');
@@ -30,27 +30,26 @@ describe('mapCompany', () => {
     });
   });
 
-  it('falls back to the first location when none is flagged as headquarters', () => {
+  it('falls back to the first location when none is the headquarters', () => {
     const { standard } = mapCompany({
       ...COGNISM_COMPANY_DATA_MOCK,
-      locations: [{ city: 'Manchester', country: 'United Kingdom' }],
+      location: [{ city: 'Manchester', country: 'United Kingdom' }],
     });
 
     expect(standard.address).toMatchObject({ addressCity: 'Manchester' });
   });
 
-  it('maps identifiers, selects and counts', () => {
+  it('maps identifiers, selects and counts, with the size range from headcount', () => {
     const { cognism } = mapCompany(COGNISM_COMPANY_DATA_MOCK);
 
     expect(cognism.cognismId).toBe('cognism-account-1');
-    expect(cognism.cognismRedeemId).toBe('redeem-account-1');
     expect(cognism.cognismCompanyType).toBe('PRIVATE');
     expect(cognism.cognismSizeRange).toBe('SIZE_201_500');
     expect(cognism.cognismHeadcount).toBe(412);
     expect(cognism.cognismFoundedYear).toBe(1998);
   });
 
-  it('dedupes array fields and passes classification codes through as raw json', () => {
+  it('collects industries, technologies and their classification codes', () => {
     const { cognism } = mapCompany(COGNISM_COMPANY_DATA_MOCK);
 
     expect(cognism.cognismIndustries).toEqual([
@@ -58,16 +57,31 @@ describe('mapCompany', () => {
       'Information Technology',
     ]);
     expect(cognism.cognismTechnologies).toEqual(['Salesforce', 'Snowflake']);
-    expect(cognism.cognismNaics).toEqual([{ code: '541511' }]);
-    expect(cognism.cognismSic).toEqual([{ code: '7372' }]);
+    expect(cognism.cognismNaics).toEqual(['541511']);
+    expect(cognism.cognismSic).toEqual(['7372', '62012']);
   });
 
-  it('maps office phones and the confirmation date', () => {
+  it('keeps events as raw json and drops empty ones', () => {
+    const { cognism } = mapCompany(COGNISM_COMPANY_DATA_MOCK);
+
+    expect(cognism.cognismHiringEvent).toEqual([
+      { jobTitle: 'Account Executive' },
+    ]);
+    expect(cognism.cognismFundingEvents).toEqual([
+      { at: '2024-03-01', amount: 5_000_000 },
+    ]);
+    expect('cognismAcquisitionEvents' in cognism).toBe(false);
+    expect('cognismIpoEvents' in cognism).toBe(false);
+  });
+
+  it('lists office phones with the headquarters number first', () => {
     const { cognism } = mapCompany(COGNISM_COMPANY_DATA_MOCK);
 
     expect(cognism.cognismOfficePhones).toMatchObject({
       primaryPhoneNumber: '+442071234567',
+      additionalPhones: [
+        { number: '+441611234567', countryCode: '', callingCode: '' },
+      ],
     });
-    expect(cognism.cognismLastConfirmed).toBe('2026-09-01T00:00:00.000Z');
   });
 });

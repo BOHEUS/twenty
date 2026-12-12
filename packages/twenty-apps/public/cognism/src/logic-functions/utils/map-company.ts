@@ -11,7 +11,6 @@ import { normalizeDomain } from 'src/logic-functions/utils/normalize-domain';
 import { normalizeLinkedinUrl } from 'src/logic-functions/utils/normalize-linkedin-url';
 import { pickHeadquarters } from 'src/logic-functions/utils/pick-headquarters';
 import { pickSelect } from 'src/logic-functions/utils/pick-select';
-import { toDate } from 'src/logic-functions/utils/to-date';
 import { toJsonArray } from 'src/logic-functions/utils/to-json-array';
 import { toNumber } from 'src/logic-functions/utils/to-number';
 import { toStringArray } from 'src/logic-functions/utils/to-string-array';
@@ -23,20 +22,22 @@ import { pruneUndefined } from 'src/logic-functions/data/prune-undefined';
 const COMPANY_TYPE_VALUES = buildAllowedValues(COMPANY_TYPE_OPTIONS);
 
 export const mapCompany = (companyData: CognismCompanyData): MappedRecord => {
-  const headquarters = pickHeadquarters(companyData.locations);
-  const officePhoneNumbers = isArray(companyData.officePhoneNumbers)
-    ? companyData.officePhoneNumbers
+  const locations = isArray(companyData.location) ? companyData.location : [];
+  const industries = isArray(companyData.industry) ? companyData.industry : [];
+  const technologies = isArray(companyData.technology)
+    ? companyData.technology
     : [];
+  const headquarters = pickHeadquarters(locations);
 
   const standard = pruneUndefined({
     name: toText(companyData.name),
-    domainName: buildLinks({
-      url: normalizeDomain(companyData.domain ?? companyData.website),
-    }),
+    domainName: buildLinks({ url: normalizeDomain(companyData.website) }),
     linkedinLink: buildLinks({
-      url: normalizeLinkedinUrl(companyData.linkedinUrl),
+      url: normalizeLinkedinUrl(companyData.linkedInUrl),
     }),
-    annualRevenue: buildCurrencyFromUsd(companyData.revenue),
+    annualRevenue: buildCurrencyFromUsd(
+      companyData.revenueExact ?? companyData.revenue,
+    ),
     address: buildAddress({
       street1: headquarters?.street,
       city: headquarters?.city,
@@ -47,37 +48,47 @@ export const mapCompany = (companyData: CognismCompanyData): MappedRecord => {
   });
 
   const cognism = pruneUndefined({
-    cognismId: toText(companyData.id),
-    cognismRedeemId: toText(companyData.redeemId),
+    cognismId: toText(companyData.uuid),
 
     cognismCompanyType: pickSelect({
       raw: companyData.type,
       allowedValues: COMPANY_TYPE_VALUES,
     }),
     cognismSizeRange: buildSizeRange({
-      sizeFrom: companyData.sizeFrom,
-      sizeTo: companyData.sizeTo,
+      sizeFrom: companyData.headcount,
+      sizeTo: undefined,
     }),
 
     cognismDescription: toText(companyData.description),
-    cognismShortDescription: toText(companyData.shortDescription),
 
     cognismFoundedYear: toNumber(companyData.founded),
     cognismHeadcount: toNumber(companyData.headcount),
 
-    cognismIndustries: toStringArray(companyData.industries),
-    cognismTechnologies: toStringArray(companyData.technologies),
-
-    cognismLocations: toJsonArray(companyData.locations),
-    cognismNaics: toJsonArray(companyData.naics),
-    cognismSic: toJsonArray(companyData.sic),
-    cognismHiringEvent: toJsonArray(companyData.hiringEvent),
-
-    cognismOfficePhones: buildPhones(
-      officePhoneNumbers.map((phoneNumber) => phoneNumber?.number),
+    cognismIndustries: toStringArray(
+      industries.map((industry) => industry?.name),
+    ),
+    cognismTechnologies: toStringArray(
+      technologies.map((technology) => technology?.name),
     ),
 
-    cognismLastConfirmed: toDate(companyData.lastConfirmed),
+    cognismLocations: toJsonArray(locations),
+    cognismNaics: toStringArray(
+      industries.flatMap((industry) => industry?.naics ?? []),
+    ),
+    cognismSic: toStringArray(
+      industries.flatMap((industry) => [
+        ...(industry?.sicUs ?? []),
+        ...(industry?.sicUk ?? []),
+      ]),
+    ),
+    cognismHiringEvent: toJsonArray(companyData.hiringEvent),
+    cognismFundingEvents: toJsonArray(companyData.fundingEvent),
+    cognismAcquisitionEvents: toJsonArray(companyData.acquisitionEvent),
+    cognismIpoEvents: toJsonArray(companyData.ipoEvent),
+
+    cognismOfficePhones: buildPhones(
+      [headquarters, ...locations].map((location) => location?.phoneNumber),
+    ),
   });
 
   return { standard, cognism };

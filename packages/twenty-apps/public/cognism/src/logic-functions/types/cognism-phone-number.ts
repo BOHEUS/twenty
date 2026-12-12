@@ -1,5 +1,7 @@
 export type CognismPhoneNumber = {
   number?: string | null;
-  score?: number | null;
-  dnc?: boolean | null;
+  quality?: string | null;
+  rank?: number | null;
+  dncType?: string | null;
+  dncCountry?: string | null;
 };
