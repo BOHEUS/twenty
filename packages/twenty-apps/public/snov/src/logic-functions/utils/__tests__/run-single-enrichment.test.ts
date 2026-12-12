@@ -33,9 +33,12 @@ describe('runSingleEnrichment', () => {
       adapter: companyEnrichmentAdapter,
     });
 
-    expect(enrichCompanies).toHaveBeenCalledExactlyOnceWith(['acme.com'], {
-      deadline: expect.any(Number),
-    });
+    expect(enrichCompanies).toHaveBeenCalledExactlyOnceWith(
+      [{ domain: 'acme.com' }],
+      {
+        deadline: expect.any(Number),
+      },
+    );
     expect(result).toMatchObject({ recordId: 'c1', status: 'NOT_FOUND' });
   });
 });

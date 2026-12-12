@@ -50,6 +50,94 @@ describe('enrichPeople', () => {
     vi.mocked(chargeCredits).mockClear();
   });
 
+  it('verifies an existing email when the setting is on', async () => {
+    vi.stubEnv('SNOV_VERIFY_EXISTING_EMAILS', 'true');
+    const calls = stubSnovFetch(({ url }) => {
+      if (url.endsWith('/v2/email-verification/start')) {
+        return jsonResponse(200, { data: { task_hash: 'hash-verify' } });
+      }
+
+      if (url.includes('/v2/email-verification/result')) {
+        return jsonResponse(200, {
+          status: 'completed',
+          data: [
+            {
+              email: 'jane@acme.com',
+              result: { smtp_status: 'valid', is_webmail: false },
+            },
+          ],
+        });
+      }
+
+      return jsonResponse(200, { success: false });
+    });
+
+    const results = await enrichPeople([{ email: 'jane@acme.com' }], {
+      deadline: FAR_DEADLINE(),
+    });
+
+    expect(
+      calls.find((call) => call.url.endsWith('/v2/email-verification/start'))
+        ?.body,
+    ).toBe('emails%5B%5D=jane%40acme.com');
+    expect(results).toEqual([
+      {
+        outcome: 'matched',
+        data: {
+          emailCheck: {
+            email: 'jane@acme.com',
+            smtp_status: 'valid',
+            is_webmail: false,
+          },
+        },
+      },
+    ]);
+    expect(chargeCredits).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 1 }),
+    );
+  });
+
+  it('finds the company domain from its name before finding the email', async () => {
+    const calls = stubSnovFetch(({ url }) => {
+      if (url.endsWith('/v2/company-domain-by-name/start')) {
+        return jsonResponse(200, { data: { task_hash: 'hash-names' } });
+      }
+
+      if (url.includes('/v2/company-domain-by-name/result')) {
+        return jsonResponse(200, {
+          status: 'completed',
+          data: [{ name: 'Acme', result: { domain: 'acme.com' } }],
+        });
+      }
+
+      if (url.endsWith('/v2/emails-by-domain-by-name/start')) {
+        return jsonResponse(200, { data: { task_hash: 'hash-finder' } });
+      }
+
+      if (url.includes('/v2/emails-by-domain-by-name/result')) {
+        return jsonResponse(200, { status: 'completed', data: [] });
+      }
+
+      return jsonResponse(200, { success: false });
+    });
+
+    await enrichPeople(
+      [{ firstName: 'Jane', lastName: 'Doe', companyName: 'Acme' }],
+      { deadline: FAR_DEADLINE() },
+    );
+
+    const finderCall = calls.find((call) =>
+      call.url.endsWith('/v2/emails-by-domain-by-name/start'),
+    );
+
+    expect(JSON.parse(finderCall?.body ?? '{}')).toEqual({
+      rows: [{ first_name: 'Jane', last_name: 'Doe', domain: 'acme.com' }],
+    });
+    expect(chargeCredits).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 1 }),
+    );
+  });
+
   it('looks up the profile behind a known email, sending the token as v1 expects', async () => {
     const calls = stubSnovFetch(() => jsonResponse(200, PROFILE));
 

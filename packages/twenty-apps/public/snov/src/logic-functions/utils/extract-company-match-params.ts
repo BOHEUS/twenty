@@ -1,8 +1,20 @@
 import { normalizeDomain } from 'src/logic-functions/utils/normalize-domain';
+import { toText } from 'src/logic-functions/utils/to-text';
 import { type CompanyNode } from 'src/types/company-node';
+import { type SnovCompanyMatchParams } from 'src/types/snov-company-match-params';
 
 export const extractCompanyMatchParams = ({
   node,
 }: {
   node: CompanyNode;
-}): string | undefined => normalizeDomain(node.domainName?.primaryLinkUrl);
+}): SnovCompanyMatchParams | undefined => {
+  const domain = normalizeDomain(node.domainName?.primaryLinkUrl);
+
+  if (domain !== undefined) {
+    return { domain };
+  }
+
+  const name = toText(node.name);
+
+  return name === undefined ? undefined : { name };
+};

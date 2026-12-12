@@ -7,14 +7,15 @@ import { updateCompanyRecord } from 'src/logic-functions/utils/update-company-re
 import { type BatchEnrichmentAdapter } from 'src/types/batch-enrichment-adapter';
 import { type CompanyNode } from 'src/types/company-node';
 import { type SnovCompanyData } from 'src/types/snov-company-data';
+import { type SnovCompanyMatchParams } from 'src/types/snov-company-match-params';
 
 export const companyEnrichmentAdapter: BatchEnrichmentAdapter<
   CompanyNode,
   SnovCompanyData,
-  string
+  SnovCompanyMatchParams
 > = {
   objectNameSingular: 'Company',
-  noIdentifierMessage: 'No company domain to search on Snov.io.',
+  noIdentifierMessage: 'No company domain or name to search on Snov.io.',
   readRecords: readCompanies,
   getNodeId: (node) => node.id,
   extractParams: extractCompanyMatchParams,

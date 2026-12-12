@@ -3,5 +3,6 @@ export type SnovPersonMatchParams = {
   firstName?: string;
   lastName?: string;
   domain?: string;
+  companyName?: string;
   linkedinUrl?: string;
 };

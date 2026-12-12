@@ -6,6 +6,7 @@ export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =
 
 export const SNOV_APPLICATION_VARIABLE_UNIVERSAL_IDENTIFIERS = {
   findMissingEmails: '6b6f74f7-8c90-45b1-9d01-d21fb753eed7',
+  verifyExistingEmails: 'e0bc479b-295b-4662-a7d6-1ad60d7d30c0',
 } as const;
 
 export const SNOV_LOGIC_FUNCTION_CONSTANTS = {

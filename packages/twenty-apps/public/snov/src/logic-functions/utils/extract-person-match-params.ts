@@ -15,13 +15,14 @@ export const extractPersonMatchParams = ({
     firstName: toText(node.name?.firstName),
     lastName: toText(node.name?.lastName),
     domain: normalizeDomain(node.company?.domainName?.primaryLinkUrl),
+    companyName: toText(node.company?.name),
     linkedinUrl: toText(node.linkedinLink?.primaryLinkUrl),
   });
 
   const canFindEmail =
     isDefined(params.firstName) &&
     isDefined(params.lastName) &&
-    isDefined(params.domain);
+    (isDefined(params.domain) || isDefined(params.companyName));
 
   return isDefined(params.email) ||
     isDefined(params.linkedinUrl) ||

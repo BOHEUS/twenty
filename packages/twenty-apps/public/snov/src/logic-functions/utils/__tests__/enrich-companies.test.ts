@@ -53,9 +53,12 @@ describe('enrichCompanies', () => {
         : jsonResponse(200, { status: 'completed', data: [] });
     });
 
-    const results = await enrichCompanies(['acme.com', 'unknown.example'], {
-      deadline: Date.now() + 60_000,
-    });
+    const results = await enrichCompanies(
+      [{ domain: 'acme.com' }, { domain: 'unknown.example' }],
+      {
+        deadline: Date.now() + 60_000,
+      },
+    );
 
     expect(
       calls.some((call) =>
@@ -71,6 +74,58 @@ describe('enrichCompanies', () => {
     ]);
     expect(chargeCredits).toHaveBeenCalledWith(
       expect.objectContaining({ quantity: 1, resourceContext: 'snov/company' }),
+    );
+  });
+
+  it('finds the domain of a company known only by name before searching it', async () => {
+    const calls = stubSnovFetch(({ url }) => {
+      if (url.endsWith('/v2/company-domain-by-name/start')) {
+        return jsonResponse(200, { data: { task_hash: 'hash-names' } });
+      }
+
+      if (url.includes('/v2/company-domain-by-name/result')) {
+        return jsonResponse(200, {
+          status: 'completed',
+          data: [
+            { name: 'Acme', result: { domain: 'acme.com' } },
+            { name: 'Nobody', result: [] },
+          ],
+        });
+      }
+
+      if (url.endsWith('/v2/domain-search/start')) {
+        return jsonResponse(200, { data: { task_hash: 'hash-acme' } });
+      }
+
+      return jsonResponse(200, {
+        status: 'completed',
+        data: { company_name: 'Acme Corp' },
+      });
+    });
+
+    const results = await enrichCompanies(
+      [{ name: 'Acme' }, { name: 'Nobody' }],
+      {
+        deadline: Date.now() + 60_000,
+      },
+    );
+
+    const namesCall = calls.find((call) =>
+      call.url.endsWith('/v2/company-domain-by-name/start'),
+    );
+    const searchCall = calls.find((call) =>
+      call.url.endsWith('/v2/domain-search/start'),
+    );
+
+    expect(namesCall?.body).toBe('names%5B%5D=Acme&names%5B%5D=Nobody');
+    expect(searchCall?.body).toBe('domain=acme.com');
+    expect(results).toEqual([
+      { outcome: 'matched', data: { company_name: 'Acme Corp' } },
+      { outcome: 'not_found' },
+    ]);
+    // One credit for the domain found, one for the domain search
+    expect(chargeCredits).toHaveBeenCalledWith(
+      expect.objectContaining({ quantity: 2 }),
     );
   });
 });

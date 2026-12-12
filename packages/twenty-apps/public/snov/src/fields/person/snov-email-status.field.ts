@@ -13,7 +13,8 @@ export default defineField({
   type: FieldType.TEXT,
   name: 'snovEmailStatus',
   label: 'Email Status',
-  description: 'SMTP status of the found email: valid or unknown.',
+  description:
+    'SMTP status of the found or verified email: valid, not_valid or unknown.',
   icon: 'IconMailCheck',
   isNullable: true,
 });
