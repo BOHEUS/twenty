@@ -20,6 +20,11 @@ export const STANDARD_RELATED_RECORD_PATHS: StandardRelatedRecordPath[] = [
     fieldNames: ['attachments'],
     isInherent: true,
   },
+  {
+    objectName: 'agentChatThread',
+    fieldNames: ['recordTargets'],
+    isInherent: true,
+  },
   { objectName: 'company', fieldNames: ['attachments'], isInherent: true },
   { objectName: 'dashboard', fieldNames: ['attachments'], isInherent: true },
   { objectName: 'note', fieldNames: ['attachments'], isInherent: true },
@@ -92,5 +97,47 @@ export const STANDARD_RELATED_RECORD_PATHS: StandardRelatedRecordPath[] = [
     objectName: 'person',
     fieldNames: ['taskTargets', 'task'],
     isInherent: false,
+  },
+  { objectName: 'message', fieldNames: ['messageThread'], isInherent: true },
+  {
+    objectName: 'message',
+    fieldNames: ['messageParticipants'],
+    isInherent: true,
+  },
+  {
+    objectName: 'message',
+    fieldNames: ['messageChannelMessageAssociations'],
+    isInherent: true,
+  },
+  {
+    objectName: 'message',
+    fieldNames: ['messageChannelMessageAssociations', 'messageFolders'],
+    isInherent: true,
+  },
+  { objectName: 'message', fieldNames: ['attachments'], isInherent: true },
+  {
+    objectName: 'calendarEvent',
+    fieldNames: ['calendarEventParticipants'],
+    isInherent: true,
+  },
+  {
+    objectName: 'calendarEvent',
+    fieldNames: ['calendarChannelEventAssociations'],
+    isInherent: true,
+  },
+  {
+    objectName: 'message',
+    fieldNames: ['messageThread', 'messageThreadTargets'],
+    isInherent: true,
+  },
+  {
+    objectName: 'calendarEvent',
+    fieldNames: ['calendarEventTargets'],
+    isInherent: true,
+  },
+  {
+    objectName: 'calendarEvent',
+    fieldNames: ['callRecordings'],
+    isInherent: true,
   },
 ];
