@@ -3,11 +3,14 @@ import { TRIGGER_STEP_ID, WorkflowActionType } from 'twenty-shared/workflow';
 import { z } from 'zod';
 
 import { type CreateCoreWorkflowVersionStepInput } from 'src/engine/core-modules/workflow/dtos/create-core-workflow-version-step.input';
-import { type WorkflowVersionStepChangesDTO } from 'src/engine/core-modules/workflow/dtos/workflow-version-step-changes.dto';
-import {
-  type WorkflowToolContext,
-  type WorkflowToolDependencies,
-} from 'src/modules/workflow/workflow-tools/types/workflow-tool-dependencies.type';
+import { ToolCategory } from 'twenty-shared/ai';
+import { DefineTool } from 'src/engine/core-modules/tool-provider/decorators/define-tool.decorator';
+import { type ToolExecuteArgs } from 'src/engine/core-modules/tool-provider/types/tool-execute-args.type';
+import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
+import { WORKFLOW_TOOL_ACCESS_POLICY } from 'src/modules/workflow/workflow-tools/constants/workflow-tool-access-policy.constant';
+import { WorkflowBaseTool } from 'src/modules/workflow/workflow-tools/tools/workflow-base.tool';
+import { CoreWorkflowVersionMutationWorkspaceService } from 'src/engine/core-modules/workflow/services/core-workflow-version-mutation.workspace-service';
+import { CoreWorkflowVersionWriteService } from 'src/engine/core-modules/workflow/services/core-workflow-version-write.service';
 
 const baseStepFields = {
   coreWorkflowVersionId: z
@@ -47,7 +50,7 @@ const createWorkflowVersionStepSchema = z.discriminatedUnion('stepType', [
           logicFunctionId: z
             .string()
             .describe(
-              'The ID of the logic function. Use list_logic_function_tools to discover available IDs.',
+              'The ID of the logic function. Use list_workflow_logic_functions to discover available IDs.',
             ),
         }),
       })
@@ -61,47 +64,51 @@ const createWorkflowVersionStepSchema = z.discriminatedUnion('stepType', [
     defaultSettings: z
       .record(z.string(), z.unknown())
       .optional()
-      .describe('Optional default settings for the step.'),
+      .describe(
+        'Optional default settings for the step. For a CODE step, pass input.code (TypeScript exporting `main` as an async arrow function, `export const main = async (params: { ... }) => { ... }`) and input.logicFunctionInput.',
+      ),
   }),
 ]);
 
-const enrichResultWithNextStep = ({
-  result,
-  stepType,
-}: {
-  result: WorkflowVersionStepChangesDTO;
-  stepType: WorkflowActionType;
-}) => {
+const getNextStepGuidance = (stepType: string): string | undefined => {
   switch (stepType) {
     case WorkflowActionType.CODE:
-      return {
-        ...result,
-        nextStep:
-          'This CODE step was created with a default placeholder function. You MUST now call update_logic_function_source with the logicFunctionId from this step to define the actual code. IMPORTANT: Also provide outputSchema (an example return value, e.g. { datePlus7: "2026-06-16" }) so downstream steps can reference this step\'s output variables via {{stepId.fieldName}}.',
-      };
+      return 'Unless you passed defaultSettings.input.code, this CODE step holds a placeholder in settings.input.code. You MUST then call update_workflow_version_step to set settings.input.code (TypeScript exporting `main` as an async arrow function, `export const main = async (params: { ... }) => { ... }`, whose params receive settings.input.logicFunctionInput) and settings.input.logicFunctionInput. IMPORTANT: Also provide settings.expectedOutputSchema (an example return value, e.g. { datePlus7: "2026-06-16" }) so downstream steps can reference this step\'s output variables via {{stepId.fieldName}}.';
     case WorkflowActionType.AI_AGENT:
-      return {
-        ...result,
-        nextStep:
-          'This AI_AGENT step was created with a default placeholder agent. You MUST now call update_agent with the agentId from this step\'s settings.input.agentId to set the agent\'s system prompt (and optionally its model and responseFormat). Use responseFormat { type: "json", schema: { ... } } when downstream steps need to reference structured fields via {{stepId.fieldName}}, otherwise the output is referenced as {{stepId.response}}. If the step needs a task-specific prompt, also set it via update_workflow_version_step on settings.input.prompt.',
-      };
+      return 'If this AI_AGENT step runs no agent (no settings.input.agentId), it was created without instructions: you MUST now call update_workflow_version_step to set settings.input.instructions (its system prompt) and settings.input.prompt (the message sent on each run), and optionally modelId and responseFormat. Use responseFormat { type: "json", schema: { ... } } when downstream steps need to reference structured fields via {{stepId.fieldName}}, otherwise the output is referenced as {{stepId.response}}. The step reads no records until settings.input.scope grants it objects (same shape as a role manifest\'s permissions, with object universal identifiers). If it runs an agent, set settings.input.prompt: the agent supplies the instructions, model and permissions, and its response format unless the step sets settings.input.responseFormat.';
     default:
-      return result;
+      return undefined;
   }
 };
 
-export const createCreateWorkflowVersionStepTool = (
-  deps: Pick<
-    WorkflowToolDependencies,
-    'coreWorkflowVersionMutationService' | 'coreWorkflowVersionWriteService'
-  >,
-  context: WorkflowToolContext,
-) => ({
-  name: 'create_workflow_version_step' as const,
+@DefineTool({
+  name: 'create_workflow_version_step',
+  category: ToolCategory.WORKFLOW,
+  accessPolicy: WORKFLOW_TOOL_ACCESS_POLICY,
+  icon: 'IconSettingsAutomation',
   description:
     'Create a new step in a workflow version. This adds a step to the specified workflow version with the given configuration. If parentStepId is not provided, the step will be appended at the end of the workflow.',
-  inputSchema: createWorkflowVersionStepSchema,
-  execute: async (parameters: CreateCoreWorkflowVersionStepInput) => {
+})
+export class CreateWorkflowVersionStepTool extends WorkflowBaseTool<
+  typeof createWorkflowVersionStepSchema
+> {
+  readonly inputSchema = createWorkflowVersionStepSchema;
+
+  constructor(
+    private readonly coreWorkflowVersionMutationService: CoreWorkflowVersionMutationWorkspaceService,
+    private readonly coreWorkflowVersionWriteService: CoreWorkflowVersionWriteService,
+  ) {
+    super();
+  }
+
+  async execute({
+    input: parameters,
+    context: toolContext,
+  }: ToolExecuteArgs<
+    typeof createWorkflowVersionStepSchema
+  >): Promise<ToolOutput> {
+    const context = this.toWorkflowToolContextOrThrow(toolContext);
+
     try {
       const { workspaceId } = context;
       const { coreWorkflowVersionId } = parameters;
@@ -110,10 +117,9 @@ export const createCreateWorkflowVersionStepTool = (
 
       if (!isDefined(effectiveParentStepId)) {
         const { steps } =
-          await deps.coreWorkflowVersionWriteService.getValidatedDraftCoreWorkflowVersion(
+          await this.coreWorkflowVersionWriteService.getValidatedDraftCoreWorkflowVersion(
             {
               workspaceId,
-              userWorkspaceId: context.userWorkspaceId,
               coreWorkflowVersionId,
             },
           );
@@ -133,27 +139,24 @@ export const createCreateWorkflowVersionStepTool = (
         }
       }
 
-      const result = await deps.coreWorkflowVersionMutationService.createStep({
-        workspaceId,
-        userWorkspaceId: context.userWorkspaceId,
-        input: {
-          ...parameters,
-          parentStepId: effectiveParentStepId,
-        },
-      });
-
-      await deps.coreWorkflowVersionMutationService.autoLayoutCoreWorkflowVersion(
-        {
+      const stepChanges =
+        await this.coreWorkflowVersionMutationService.createStep({
           workspaceId,
-          userWorkspaceId: context.userWorkspaceId,
-          coreWorkflowVersionId,
-        },
-      );
+          input: {
+            ...parameters,
+            parentStepId: effectiveParentStepId,
+          } as CreateCoreWorkflowVersionStepInput,
+        });
 
-      return enrichResultWithNextStep({
-        result,
-        stepType: parameters.stepType,
-      });
+      const nextStepGuidance = getNextStepGuidance(parameters.stepType);
+
+      return {
+        success: true,
+        message: isDefined(nextStepGuidance)
+          ? `Created a ${parameters.stepType} step. ${nextStepGuidance}`
+          : `Created a ${parameters.stepType} step`,
+        result: stepChanges,
+      };
     } catch (error) {
       return {
         success: false,
@@ -161,5 +164,5 @@ export const createCreateWorkflowVersionStepTool = (
         message: `Failed to create workflow version step: ${error.message}`,
       };
     }
-  },
-});
+  }
+}

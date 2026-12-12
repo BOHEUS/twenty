@@ -1,17 +1,21 @@
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { WorkflowVersionStatus as CoreWorkflowVersionStatus } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
-import { type WorkflowToolDependencies } from 'src/modules/workflow/workflow-tools/types/workflow-tool-dependencies.type';
 
-import { createGetWorkflowCurrentVersionTool } from '../get-workflow-current-version.tool';
+import { GetWorkflowCurrentVersionTool } from 'src/modules/workflow/workflow-tools/tools/get-workflow-current-version.tool';
+import { buildWorkflowToolExecutor } from 'src/modules/workflow/workflow-tools/tools/__tests__/utils/build-workflow-tool-executor.util';
 
 const WORKSPACE_ID = '20202020-aaaa-4d02-bf25-6aeccf7ea419';
 const CORE_WORKFLOW_ID = '20202020-bbbb-4d02-bf25-6aeccf7ea419';
-const ROLE_ID = '20202020-cccc-4d02-bf25-6aeccf7ea419';
 const CORE_DRAFT_VERSION_ID = '20202020-dddd-4d02-bf25-6aeccf7ea419';
 const CORE_ACTIVE_VERSION_ID = '20202020-eeee-4d02-bf25-6aeccf7ea419';
+const AUTH_CONTEXT = {
+  type: 'user',
+  workspace: { id: WORKSPACE_ID },
+} as WorkspaceAuthContext;
 
 const buildContext = () => ({
   workspaceId: WORKSPACE_ID,
-  rolePermissionConfig: { intersectionOf: [ROLE_ID] },
+  authContext: AUTH_CONTEXT,
 });
 
 const buildDeps = ({
@@ -39,13 +43,13 @@ const buildDeps = ({
 });
 
 const buildTool = (deps: ReturnType<typeof buildDeps>) =>
-  createGetWorkflowCurrentVersionTool(
-    deps as unknown as Pick<
-      WorkflowToolDependencies,
-      'coreWorkflowListService' | 'coreWorkflowVersionListService'
-    >,
-    buildContext(),
-  );
+  buildWorkflowToolExecutor({
+    tool: new GetWorkflowCurrentVersionTool(
+      deps.coreWorkflowListService as never,
+      deps.coreWorkflowVersionListService as never,
+    ),
+    context: buildContext(),
+  });
 
 describe('get_workflow_current_version tool', () => {
   it('should read the definition from core using the core workflow id', async () => {
@@ -92,19 +96,13 @@ describe('get_workflow_current_version tool', () => {
       coreWorkflowId: CORE_WORKFLOW_ID,
     });
 
-    expect(result.success).toBe(true);
-
-    if (
-      !('workflowVersion' in result) ||
-      result.workflowVersion === undefined
-    ) {
-      throw new Error('Expected workflowVersion to be present in the result');
-    }
-
-    expect(result.workflowVersion.coreWorkflowVersionId).toBe(
-      CORE_DRAFT_VERSION_ID,
-    );
-    expect(result.workflowVersion.coreWorkflowId).toBe(CORE_WORKFLOW_ID);
+    expect(result).toMatchObject({
+      success: true,
+      result: {
+        coreWorkflowVersionId: CORE_DRAFT_VERSION_ID,
+        coreWorkflowId: CORE_WORKFLOW_ID,
+      },
+    });
   });
 
   it('should return error when workflow is not found', async () => {

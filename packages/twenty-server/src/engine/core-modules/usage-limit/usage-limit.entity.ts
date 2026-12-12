@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+import { WasRenamedInUpgrade } from 'src/engine/core-modules/upgrade/decorators/was-renamed-in-upgrade.decorator';
 import { type LimitKind } from 'src/engine/core-modules/usage-limit/types/limit-kind.type';
 import { type SpenderType } from 'src/engine/core-modules/usage-limit/types/spender-type.type';
 import { type PeriodUnit } from 'src/engine/core-modules/usage-limit/types/period-unit.type';
@@ -47,18 +48,20 @@ export class UsageLimitEntity extends WorkspaceRelatedEntity {
   @Column({ type: 'varchar' })
   limitKind: LimitKind;
 
+  @WasRenamedInUpgrade([
+    {
+      previousName: 'windowSeconds',
+      upgradeCommandName:
+        '2.38.0_ReshapeUsageLimitPeriodFastInstanceCommand_1788367160891',
+    },
+  ])
   @Column({ type: 'int' })
   periodCount: number;
 
   @Column({ type: 'varchar' })
   periodUnit: PeriodUnit;
 
-  // Old pods still use meter; the compatibility trigger owns it until cleanup.
-  @Column({ type: 'varchar', select: false, insert: false, update: false })
-  meter: string;
-
-  // Unmapped legacy quotas stay stored but are excluded from unit-based reads.
-  @Column({ type: 'varchar', nullable: true })
+  @Column({ type: 'varchar' })
   unit: UsageUnit;
 
   @Column({ type: 'bigint', transformer: nullableBigintColumnTransformer })
