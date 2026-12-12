@@ -4,6 +4,10 @@ import { isDefined } from 'twenty-sdk/utils';
 // the history import stores up to 20 older messages after live ones, so the newest stored is not always the newest sent
 const RECENTLY_STORED_INCOMING_MESSAGES_LIMIT = 25;
 
+type IncomingAssociationEdge = {
+  node: { message?: { receivedAt?: string | null } | null };
+};
+
 export const findLastCustomerMessageAt = async ({
   messageChannelId,
   threadExternalId,
@@ -29,7 +33,7 @@ export const findLastCustomerMessageAt = async ({
   );
 
   const sentTimes = (messageChannelMessageAssociations?.edges ?? []).flatMap(
-    ({ node }) => {
+    ({ node }: IncomingAssociationEdge) => {
       const receivedAt = node.message?.receivedAt;
 
       return isDefined(receivedAt) ? [new Date(receivedAt).getTime()] : [];

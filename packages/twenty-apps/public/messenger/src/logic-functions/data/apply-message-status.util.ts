@@ -8,6 +8,17 @@ import { type OutgoingMessage } from 'src/logic-functions/types/outgoing-message
 // receipts only matter for recent messages; older ones were marked by earlier receipts
 const RECENT_OUTGOING_MESSAGES_LIMIT = 50;
 
+type OutgoingAssociationEdge = {
+  node: {
+    messageExternalId?: string | null;
+    message?: {
+      id: string;
+      receivedAt?: string | null;
+      messengerStatus?: string | null;
+    } | null;
+  };
+};
+
 export const applyMessageStatus = async ({
   client,
   messageChannelId,
@@ -45,7 +56,7 @@ export const applyMessageStatus = async ({
 
   const messages: OutgoingMessage[] = (
     messageChannelMessageAssociations?.edges ?? []
-  ).flatMap(({ node }) => {
+  ).flatMap(({ node }: OutgoingAssociationEdge) => {
     const { message } = node;
 
     return isDefined(message)

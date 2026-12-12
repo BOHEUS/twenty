@@ -19,6 +19,21 @@ type AssociationNode = {
   } | null;
 };
 
+type ParticipantEdge = { node: { messageId?: string | null } };
+
+type AssociationEdge = {
+  node: {
+    direction: AssociationNode['direction'];
+    messageChannelId?: string | null;
+    messageThreadExternalId?: string | null;
+    message?: {
+      text?: string | null;
+      receivedAt?: string | null;
+      messengerStatus?: string | null;
+    } | null;
+  };
+};
+
 type ParticipationsPage = {
   messageIds: string[];
   endCursor: string | undefined;
@@ -49,7 +64,7 @@ const fetchParticipationsPage = async ({
 
   return {
     messageIds: (messageParticipants?.edges ?? [])
-      .map(({ node }) => node.messageId)
+      .map(({ node }: ParticipantEdge) => node.messageId)
       .filter(isNonEmptyString),
     endCursor:
       messageParticipants?.pageInfo?.hasNextPage === true &&
@@ -112,7 +127,7 @@ export const findPersonMessengerConversation = async ({
 
       nodes.push(
         ...(messageChannelMessageAssociations?.edges ?? []).map(
-          ({ node }): AssociationNode => ({
+          ({ node }: AssociationEdge): AssociationNode => ({
             direction: node.direction,
             messageChannelId: node.messageChannelId ?? null,
             messageThreadExternalId: node.messageThreadExternalId ?? null,
