@@ -42,6 +42,8 @@ export type PermissionsPrincipalsRoleMaps = {
   };
   userWorkspaceRoleMap: UserWorkspaceRoleMap;
   apiKeyRoleMap: Record<string, string>;
+  // TODO(@charlesBochet): remove the API key channel visibility exemption after 2026-11-30
+  apiKeysBaseAccessRoleId?: string;
   flatRoleTargetByAgentIdMaps: Partial<
     Record<string, Pick<FlatRoleTarget, 'roleId'>>
   >;
@@ -71,16 +73,13 @@ const findActiveFlatApplication = ({
 
 const findApplicationRoleId = ({
   flatApplication,
-  workspaceId,
   roleMaps,
 }: {
   flatApplication: PermissionsPrincipalsFlatApplication;
-  workspaceId: string;
   roleMaps: PermissionsPrincipalsRoleMaps;
 }): string | undefined =>
   resolveApplicationRoleId({
     application: flatApplication,
-    workspaceId,
     workspaceCustomApplicationId: roleMaps.workspaceCustomApplicationId,
     flatRoleTargetByApplicationIdMaps:
       roleMaps.flatRoleTargetByApplicationIdMaps,
@@ -120,11 +119,9 @@ const findWorkspaceMemberRoleIds = ({
 
 const findMainPrincipalRoleIds = ({
   mainPrincipal,
-  workspaceId,
   roleMaps,
 }: {
   mainPrincipal: PermissionsMainPrincipal;
-  workspaceId: string;
   roleMaps: PermissionsPrincipalsRoleMaps;
 }): string[] => {
   switch (mainPrincipal.type) {
@@ -136,7 +133,10 @@ const findMainPrincipalRoleIds = ({
         roleMaps,
       });
     case 'apiKey':
-      return [roleMaps.apiKeyRoleMap[mainPrincipal.apiKeyId]].filter(isDefined);
+      return [
+        roleMaps.apiKeyRoleMap[mainPrincipal.apiKeyId],
+        roleMaps.apiKeysBaseAccessRoleId,
+      ].filter(isDefined);
     case 'agent':
       return [
         roleMaps.flatRoleTargetByAgentIdMaps[mainPrincipal.agentId]?.roleId,
@@ -149,7 +149,7 @@ const findMainPrincipalRoleIds = ({
 
       return [
         isDefined(flatApplication)
-          ? findApplicationRoleId({ flatApplication, workspaceId, roleMaps })
+          ? findApplicationRoleId({ flatApplication, roleMaps })
           : undefined,
       ].filter(isDefined);
     }
@@ -184,12 +184,10 @@ const resolveLimitingPrincipal = ({
 const resolveApplicationPrincipal = ({
   applicationPrincipal,
   mainPrincipal,
-  workspaceId,
   roleMaps,
 }: {
   applicationPrincipal: PermissionsApplicationPrincipal;
   mainPrincipal: PermissionsMainPrincipalWithRole;
-  workspaceId: string;
   roleMaps: PermissionsPrincipalsRoleMaps;
 }): PermissionsApplicationPrincipalWithRole | undefined => {
   if (applicationPrincipal.type !== 'application') {
@@ -207,7 +205,6 @@ const resolveApplicationPrincipal = ({
 
   const applicationRoleId = findApplicationRoleId({
     flatApplication,
-    workspaceId,
     roleMaps,
   });
 
@@ -311,7 +308,6 @@ export const resolvePermissionsPrincipalsWithRoles = ({
   const workspaceId = authContext.workspace.id;
   const roleIds = findMainPrincipalRoleIds({
     mainPrincipal: identities.mainPrincipal,
-    workspaceId,
     roleMaps,
   });
 
@@ -327,7 +323,6 @@ export const resolvePermissionsPrincipalsWithRoles = ({
   const applicationPrincipal = resolveApplicationPrincipal({
     applicationPrincipal: identities.applicationPrincipal,
     mainPrincipal,
-    workspaceId,
     roleMaps,
   });
 
