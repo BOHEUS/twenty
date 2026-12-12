@@ -47,6 +47,8 @@ import { sidePanelNavigationStackState } from '@/side-panel/states/sidePanelNavi
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
 import { InboxPage } from '~/pages/inbox/InboxPage';
 import { MemoryRouterAppNavigatorProvider } from '~/testing/components/MemoryRouterAppNavigatorProvider';
+import { TEST_CHAT_OBJECT_METADATA_ID } from '~/testing/constants/TestChatObjectMetadataId';
+import { ChatObjectMetadataDecorator } from '~/testing/decorators/ChatObjectMetadataDecorator';
 import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
 import { RootDecorator } from '~/testing/decorators/RootDecorator';
 import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
@@ -58,15 +60,12 @@ const FIRST_THREAD_TITLE = 'Qualify the lead';
 const SECOND_THREAD_TITLE = 'Prepare the customer call';
 const THREAD_ACTIVITY_AT = '2026-10-21T09:00:00.000Z';
 const THREAD_ARCHIVED_AT = '2026-10-21T11:00:00.000Z';
-const CHAT_OBJECT_METADATA_ID = '20202020-0000-4000-8000-0000000000cc';
-const CHAT_TARGET_OBJECT_METADATA_ID = '20202020-0000-4000-8000-0000000000dd';
-const CHAT_FIELD_NAMES = ['id', 'title', 'createdAt', 'updatedAt', 'deletedAt'];
 const NEW_CHAT_PATH = getAppPath(AppPath.AiChatInbox, {
   threadId: AI_CHAT_NEW_THREAD_PATH_SEGMENT,
 });
 const THREADS: AiChatThreadRecord[] = [
   {
-    __typename: 'AgentChatThread',
+    __typename: 'InboxThread',
     id: FIRST_THREAD_ID,
     title: FIRST_THREAD_TITLE,
     createdAt: THREAD_ACTIVITY_AT,
@@ -75,7 +74,7 @@ const THREADS: AiChatThreadRecord[] = [
     deletedAt: null,
   },
   {
-    __typename: 'AgentChatThread',
+    __typename: 'InboxThread',
     id: SECOND_THREAD_ID,
     title: SECOND_THREAD_TITLE,
     createdAt: THREAD_ACTIVITY_AT,
@@ -156,74 +155,6 @@ const InboxRouteDecorator: Decorator = (Story) => (
   </HelmetProvider>
 );
 
-const loadChatRecordMetadata = () => {
-  const objectMetadataItems = jotaiStore.get(objectMetadataItemsSelector.atom);
-  const objectMetadataTemplate = objectMetadataItems.find(
-    ({ nameSingular }) => nameSingular === StandardObjectNameSingular.Note,
-  );
-
-  assertIsDefinedOrThrow(objectMetadataTemplate);
-
-  const chatObjectDefinitions = [
-    {
-      id: CHAT_OBJECT_METADATA_ID,
-      nameSingular: StandardObjectNameSingular.AgentChatThread,
-      namePlural: 'agentChatThreads',
-      labelSingular: 'Chat',
-      labelPlural: 'Chats',
-      labelFieldName: 'title',
-      fieldNames: CHAT_FIELD_NAMES,
-    },
-    {
-      id: CHAT_TARGET_OBJECT_METADATA_ID,
-      nameSingular: StandardObjectNameSingular.AgentChatThreadTarget,
-      namePlural: 'agentChatThreadTargets',
-      labelSingular: 'Chat target',
-      labelPlural: 'Chat targets',
-      labelFieldName: 'id',
-      fieldNames: ['id'],
-    },
-  ];
-  const chatObjectMetadataItems = chatObjectDefinitions.map(
-    ({ labelFieldName, fieldNames, ...objectDefinition }) => {
-      const fields = objectMetadataTemplate.fields
-        .filter(({ name }) => fieldNames.includes(name))
-        .map((field) => {
-          const id = uuidv4();
-
-          return {
-            ...field,
-            id,
-            universalIdentifier: id,
-            objectMetadataId: objectDefinition.id,
-          };
-        });
-      const labelField = fields.find(({ name }) => name === labelFieldName);
-
-      assertIsDefinedOrThrow(labelField);
-
-      return {
-        ...objectMetadataTemplate,
-        ...objectDefinition,
-        universalIdentifier: objectDefinition.id,
-        labelIdentifierFieldMetadataId: labelField.id,
-        isSystem: true,
-        isSearchable: false,
-        fields,
-        readableFields: fields,
-        updatableFields: fields,
-        indexMetadatas: [],
-        searchFieldMetadatas: [],
-      };
-    },
-  );
-
-  setTestObjectMetadataItemsInMetadataStore(jotaiStore, [
-    ...objectMetadataItems,
-    ...chatObjectMetadataItems,
-  ]);
-};
-
 const getThreadRow = ({
   canvasElement,
   title,
@@ -268,6 +199,7 @@ const meta = {
   decorators: [
     InboxRouteDecorator,
     ComponentDecorator,
+    ChatObjectMetadataDecorator,
     ObjectMetadataItemsDecorator,
     RootDecorator,
     ToastDecorator,
@@ -331,28 +263,28 @@ const meta = {
         graphql.query('MyCalendarChannels', () =>
           HttpResponse.json({ data: { myCalendarChannels: [] } }),
         ),
-        graphql.query('FindOneAgentChatThread', ({ variables }) =>
+        graphql.query('FindOneInboxThread', ({ variables }) =>
           HttpResponse.json({
             data: {
-              agentChatThread:
+              inboxThread:
                 THREADS.find(({ id }) => id === variables.objectRecordId) ??
                 null,
             },
           }),
         ),
-        graphql.query('FindManyAgentChatThreads', () => {
+        graphql.query('FindManyInboxThreads', () => {
           const objectMetadataItems = jotaiStore.get(
             objectMetadataItemsSelector.atom,
           );
           const objectMetadataItem = objectMetadataItems.find(
-            ({ id }) => id === CHAT_OBJECT_METADATA_ID,
+            ({ id }) => id === TEST_CHAT_OBJECT_METADATA_ID,
           );
 
           assertIsDefinedOrThrow(objectMetadataItem);
 
           return HttpResponse.json({
             data: {
-              agentChatThreads: getRecordConnectionFromRecords({
+              inboxThreads: getRecordConnectionFromRecords({
                 objectMetadataItems,
                 objectMetadataItem,
                 records: THREADS,
@@ -444,14 +376,13 @@ export const SavedChatNavigationClearsSelection: Story = {
     const user = userEvent.setup();
 
     await canvas.findByText(FIRST_THREAD_TITLE);
-    loadChatRecordMetadata();
     jotaiStore.set(inboxLayoutState.atom, INBOX_LAYOUT.SPLIT_VIEW);
     await user.click(
       within(
         getThreadRow({ canvasElement, title: FIRST_THREAD_TITLE }),
       ).getByText(FIRST_THREAD_TITLE),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
 
     const firstThreadRow = getThreadRow({
       canvasElement,
@@ -482,7 +413,7 @@ export const SavedChatNavigationClearsSelection: Story = {
       canvas.getByRole('button', { name: 'Open saved chat route' }),
     );
     await expect(
-      await canvas.findByRole('button', { name: 'Chat details' }),
+      await canvas.findByRole('region', { name: 'Conversation' }),
     ).toBeVisible();
     await expect(
       canvas.queryByText('2 chats selected'),
@@ -512,7 +443,6 @@ export const CloseConversationPane: Story = {
     const user = userEvent.setup();
 
     await canvas.findByText(FIRST_THREAD_TITLE);
-    loadChatRecordMetadata();
 
     const list = canvas.getByRole('region', { name: 'Conversation list' });
     const fullListWidth = list.getBoundingClientRect().width;
@@ -522,14 +452,14 @@ export const CloseConversationPane: Story = {
     });
 
     await expect(
-      canvas.queryByRole('button', { name: 'Chat details' }),
+      canvas.queryByRole('region', { name: 'Conversation' }),
     ).not.toBeInTheDocument();
     await expect(
       canvas.getByRole('button', { name: 'Command Menu' }),
     ).toBeVisible();
 
     await user.click(within(firstThreadRow).getByText(FIRST_THREAD_TITLE));
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     await waitFor(() =>
       expect(list.getBoundingClientRect().width).toBeCloseTo(
         INBOX_LIST_PANE_WIDTH,
@@ -545,7 +475,7 @@ export const CloseConversationPane: Story = {
 
     await user.click(canvas.getByRole('button', { name: 'Close' }));
     await expect(
-      canvas.queryByRole('button', { name: 'Chat details' }),
+      canvas.queryByRole('region', { name: 'Conversation' }),
     ).not.toBeInTheDocument();
 
     if (!shouldReduceMotion && !MotionGlobalConfig.skipAnimations) {
@@ -574,7 +504,7 @@ export const CloseConversationPane: Story = {
     ).toBeVisible();
 
     await user.keyboard('{ArrowDown}');
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     await expect(canvas.getAllByText(SECOND_THREAD_TITLE)).toHaveLength(2);
     await waitFor(() =>
       expect(list.getBoundingClientRect().width).toBeCloseTo(splitListWidth, 0),
@@ -603,13 +533,12 @@ export const AskAiAfterClosingConversation: Story = {
     const user = userEvent.setup();
 
     await canvas.findByText(FIRST_THREAD_TITLE);
-    loadChatRecordMetadata();
     await user.click(
       within(
         getThreadRow({ canvasElement, title: FIRST_THREAD_TITLE }),
       ).getByText(FIRST_THREAD_TITLE),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
 
     const conversation = canvas.getByRole('region', { name: 'Conversation' });
 
@@ -631,13 +560,12 @@ export const ClosedConversationHistory: Story = {
     const user = userEvent.setup();
 
     await canvas.findByText(FIRST_THREAD_TITLE);
-    loadChatRecordMetadata();
     await user.click(
       within(
         getThreadRow({ canvasElement, title: FIRST_THREAD_TITLE }),
       ).getByText(FIRST_THREAD_TITLE),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     await user.click(canvas.getByRole('button', { name: 'Close' }));
     archiveThread(FIRST_THREAD_ID);
 
@@ -645,13 +573,13 @@ export const ClosedConversationHistory: Story = {
       expect(canvas.queryByText(FIRST_THREAD_TITLE)).not.toBeInTheDocument(),
     );
     await expect(
-      canvas.queryByRole('button', { name: 'Chat details' }),
+      canvas.queryByRole('region', { name: 'Conversation' }),
     ).not.toBeInTheDocument();
 
     await user.click(
       canvas.getByRole('button', { name: 'Back through history' }),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     await expect(canvas.getByText(FIRST_THREAD_TITLE)).toBeVisible();
     await expect(canvas.getAllByText(SECOND_THREAD_TITLE)).toHaveLength(1);
 
@@ -659,7 +587,7 @@ export const ClosedConversationHistory: Story = {
       canvas.getByRole('button', { name: 'Forward through history' }),
     );
     await expect(
-      canvas.queryByRole('button', { name: 'Chat details' }),
+      canvas.queryByRole('region', { name: 'Conversation' }),
     ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(canvas.queryByText(FIRST_THREAD_TITLE)).not.toBeInTheDocument(),
@@ -677,20 +605,19 @@ export const TriageAfterReopeningConversation: Story = {
     const user = userEvent.setup();
 
     await canvas.findByText(FIRST_THREAD_TITLE);
-    loadChatRecordMetadata();
     await user.click(
       within(
         getThreadRow({ canvasElement, title: FIRST_THREAD_TITLE }),
       ).getByText(FIRST_THREAD_TITLE),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     await user.click(canvas.getByRole('button', { name: 'Close' }));
     await user.click(
       within(
         getThreadRow({ canvasElement, title: SECOND_THREAD_TITLE }),
       ).getByText(SECOND_THREAD_TITLE),
     );
-    await canvas.findByRole('button', { name: 'Chat details' });
+    await canvas.findByRole('region', { name: 'Conversation' });
     archiveThread(SECOND_THREAD_ID);
 
     await waitFor(() => {
@@ -698,7 +625,7 @@ export const TriageAfterReopeningConversation: Story = {
       expect(canvas.getAllByText(FIRST_THREAD_TITLE)).toHaveLength(2);
     });
     await expect(
-      canvas.getByRole('button', { name: 'Chat details' }),
+      canvas.getByRole('region', { name: 'Conversation' }),
     ).toBeVisible();
   },
 };
