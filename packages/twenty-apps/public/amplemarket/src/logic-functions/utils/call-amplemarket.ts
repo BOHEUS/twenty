@@ -13,6 +13,10 @@ const MAX_RATE_LIMIT_RETRIES = 2;
 // 451 means the person was found but removed for privacy reasons
 const NOT_FOUND_HTTP_STATUSES: ReadonlySet<number> = new Set([404, 451]);
 
+// 408 means Amplemarket is still revealing an email or phone number and asks
+// for the same request again later
+const RETRYABLE_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 429]);
+
 export const callAmplemarket = async ({
   path,
   query,
@@ -44,7 +48,10 @@ export const callAmplemarket = async ({
       };
     }
 
-    if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+    if (
+      RETRYABLE_HTTP_STATUSES.has(response.status) &&
+      attempt < MAX_RATE_LIMIT_RETRIES
+    ) {
       const retryAfterMs = parseRetryAfterMs(
         response.headers.get('Retry-After'),
       );

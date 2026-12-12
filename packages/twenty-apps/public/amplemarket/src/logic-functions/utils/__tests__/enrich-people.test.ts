@@ -150,6 +150,29 @@ describe('enrichPeople', () => {
     expect(result).toMatchObject({ outcome: 'matched' });
   });
 
+  it('asks again while Amplemarket is still revealing contact details', async () => {
+    let attempts = 0;
+    stubAmplemarketFetch(() => {
+      attempts++;
+
+      return attempts === 1
+        ? errorResponse(
+            408,
+            'request_timeout',
+            'We are processing your request, try again later.',
+          )
+        : jsonResponse(200, PERSON);
+    });
+
+    const [result] = await enrichPeople(
+      [{ email: 'jane@acme.com', hasPhone: true }],
+      { deadline: FAR_DEADLINE() },
+    );
+
+    expect(attempts).toBe(2);
+    expect(result).toMatchObject({ outcome: 'matched' });
+  });
+
   it('does not retry a rate-limited request past the run deadline', async () => {
     let attempts = 0;
     stubAmplemarketFetch(() => {
