@@ -10,9 +10,10 @@ import {
 import { SettingsApplicationContentSummarySection } from '@/settings/applications/components/SettingsApplicationContentSummarySection';
 import { useInstalledApplicationContent } from '@/settings/applications/hooks/useInstalledApplicationContent';
 import { SettingsApplicationOverviewCard } from '@/settings/applications/components/SettingsApplicationOverviewCard';
-import { SettingsApplicationUninstallButton } from '@/settings/applications/components/SettingsApplicationUninstallButton';
+import { SettingsApplicationMoreActionsDropdown } from '@/settings/applications/components/SettingsApplicationMoreActionsDropdown';
 import { SettingsApplicationIframeMediaPermissionsSection } from '@/settings/applications/components/SettingsApplicationIframeMediaPermissionsSection';
 import { SettingsApplicationPendingPermissionsSection } from '@/settings/applications/components/SettingsApplicationPendingPermissionsSection';
+import { SettingsAdvancedSections } from '@/settings/advanced-sections/components/SettingsAdvancedSections';
 import { useHasPermissionFlag } from '@/settings/roles/hooks/useHasPermissionFlag';
 import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
 import { isNonEmptyString } from '@sniptt/guards';
@@ -125,33 +126,51 @@ export const SettingsApplicationDetailGeneralTab = ({
     application.applicationRegistration?.sourceType,
   );
 
+  const hasHttpTriggeredFunctions =
+    applicationHasHttpTriggeredFunctions(application);
+
+  const advancedSectionLabels = [
+    isUpgradable ? t`Auto update` : undefined,
+    hasHttpTriggeredFunctions ? t`App URL` : undefined,
+  ].filter(isNonEmptyString);
+
   const displayedUpgradeProgress = formatQueueJobProgressLabel(
     upgradeProgress ?? 0,
   );
 
+  const MarketplaceLinkIcon = isMarketplaceApplication
+    ? IconShoppingBag
+    : IconInfoCircle;
+
+  const marketplaceLink = isNonEmptyString(marketplaceUniversalIdentifier)
+    ? {
+        label: isMarketplaceApplication
+          ? t`View in marketplace`
+          : t`See app page`,
+        Icon: <MarketplaceLinkIcon />,
+        onClick: () =>
+          navigateSettings(SettingsPath.AvailableApplicationDetail, {
+            availableApplicationId: marketplaceUniversalIdentifier,
+          }),
+      }
+    : undefined;
+
+  const shouldShowMarketplaceLinkInMenu =
+    isDefined(marketplaceLink) && hasApplicationPreferences;
+
+  const canUninstall = canManageApplications && application.canBeUninstalled;
+
   const actions = [
-    ...(isNonEmptyString(marketplaceUniversalIdentifier)
+    ...(isDefined(marketplaceLink) && !shouldShowMarketplaceLinkInMenu
       ? [
           <Button
             key="see"
-            startIcon={
-              isMarketplaceApplication ? (
-                <IconShoppingBag />
-              ) : (
-                <IconInfoCircle />
-              )
-            }
+            startIcon={marketplaceLink.Icon}
             variant="outline"
             size="sm"
-            onClick={() =>
-              navigateSettings(SettingsPath.AvailableApplicationDetail, {
-                availableApplicationId: marketplaceUniversalIdentifier,
-              })
-            }
+            onClick={marketplaceLink.onClick}
           >
-            {isMarketplaceApplication
-              ? t`View in marketplace`
-              : t`See app page`}
+            {marketplaceLink.label}
           </Button>,
         ]
       : []),
@@ -189,14 +208,16 @@ export const SettingsApplicationDetailGeneralTab = ({
           </Button>,
         ]
       : []),
-    ...(canManageApplications && application.canBeUninstalled
+    ...(shouldShowMarketplaceLinkInMenu || canUninstall
       ? [
-          <SettingsApplicationUninstallButton
-            key="uninstall"
-            onUninstall={onUninstall}
+          <SettingsApplicationMoreActionsDropdown
+            key="more"
+            applicationId={application.id}
+            links={shouldShowMarketplaceLinkInMenu ? [marketplaceLink] : []}
+            onUninstall={canUninstall ? onUninstall : undefined}
             isUninstalling={isUninstalling}
             uninstallProgress={uninstallProgress}
-            disabledReason={
+            uninstallDisabledReason={
               application.isUninstallBlockedByOtherWorkspaceInstallations
                 ? t`Other workspaces rely on this app's server route, which is served from this workspace. Transfer the app ownership to another workspace where it is installed, or uninstall it from all other workspaces, before uninstalling it here.`
                 : undefined
@@ -242,12 +263,6 @@ export const SettingsApplicationDetailGeneralTab = ({
           location={{ kind: 'installed', applicationId: application.id }}
         />
       )}
-      {isUpgradable && (
-        <SettingsApplicationAutoUpdateSection
-          applicationId={application.id}
-          autoUpgrade={application.autoUpgrade}
-        />
-      )}
       {canManageApplications && (
         <SettingsApplicationIframeMediaPermissionsSection
           key={application.id}
@@ -257,19 +272,29 @@ export const SettingsApplicationDetailGeneralTab = ({
           grantedPermissions={application.grantedIframeMediaPermissions}
         />
       )}
-      {applicationHasHttpTriggeredFunctions(application) && (
-        <SettingsApplicationFunctionDomainSection
-          applicationId={application.id}
-          applicationFunctionsBaseUrl={application.functionsBaseUrl}
-          primaryPublicDomainId={application.primaryPublicDomainId}
-        />
-      )}
       {canManageApplications && isOAuthOnlyApplication(application) && (
         <SettingsApplicationConnectedMembersSection
           applicationId={application.id}
         />
       )}
       <SettingsApplicationConnectionsSection applicationId={application.id} />
+      {isNonEmptyArray(advancedSectionLabels) && (
+        <SettingsAdvancedSections sectionLabels={advancedSectionLabels}>
+          {isUpgradable && (
+            <SettingsApplicationAutoUpdateSection
+              applicationId={application.id}
+              autoUpgrade={application.autoUpgrade}
+            />
+          )}
+          {hasHttpTriggeredFunctions && (
+            <SettingsApplicationFunctionDomainSection
+              applicationId={application.id}
+              applicationFunctionsBaseUrl={application.functionsBaseUrl}
+              primaryPublicDomainId={application.primaryPublicDomainId}
+            />
+          )}
+        </SettingsAdvancedSections>
+      )}
     </>
   );
 };
