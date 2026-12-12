@@ -8,6 +8,7 @@ import { ThemeProvider, themeCssVariables } from 'twenty-ui/theme';
 import { AccountHealthSettings } from 'src/front-components/components/AccountHealthSettings';
 import { AdReferralSettings } from 'src/front-components/components/AdReferralSettings';
 import { NotificationRecipientsSettings } from 'src/front-components/components/NotificationRecipientsSettings';
+import { WebhookSettings } from 'src/front-components/components/WebhookSettings';
 
 const columnStyle = { display: 'flex', flexDirection: 'column', gap: themeCssVariables.spacing[8] } as const;
 
@@ -18,6 +19,7 @@ export const WhatsAppSettings = () => {
     <ThemeProvider colorScheme={colorScheme}>
       <div style={columnStyle}>
         <AccountHealthSettings />
+        <WebhookSettings />
         <NotificationRecipientsSettings />
         <AdReferralSettings />
       </div>

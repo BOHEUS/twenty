@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { whatsAppApiRequest } from 'src/logic-functions/data/whatsapp-api-request.util';
 
 export const downloadWhatsAppFile = async ({
@@ -14,10 +13,13 @@ export const downloadWhatsAppFile = async ({
     pathParams: { mediaId },
   });
 
-  const { data } = await axios.get<ArrayBuffer>(url, {
-    responseType: 'arraybuffer',
+  const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
-  return { fileBuffer: Buffer.from(data), mimeType: mime_type };
+  if (!response.ok) {
+    throw new Error(`WhatsApp media download failed with status ${response.status}`);
+  }
+
+  return { fileBuffer: Buffer.from(await response.arrayBuffer()), mimeType: mime_type };
 };

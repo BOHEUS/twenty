@@ -27,24 +27,27 @@ export default defineApplicationRole({
   description: `${APP_DISPLAY_NAME} default function role`,
   recordsPermissions: {
     canReadAllRecords: false,
+    canCreateAllRecords: false,
     canUpdateAllRecords: false,
     canSoftDeleteAllRecords: false,
     canDestroyAllRecords: false,
     objects: [
       ...READ_AND_UPDATE_OBJECT_UNIVERSAL_IDENTIFIERS.map((objectUniversalIdentifier) => ({
         objectUniversalIdentifier,
-        canReadObjectRecords: true,
-        canUpdateObjectRecords: true,
-        canSoftDeleteObjectRecords: false,
-        canDestroyObjectRecords: false,
+        canReadAllRecords: true,
+        canCreateAllRecords: true,
+        canUpdateAllRecords: true,
+        canSoftDeleteAllRecords: false,
+        canDestroyAllRecords: false,
       })),
       {
         objectUniversalIdentifier:
           STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.messageChannelMessageAssociation.universalIdentifier,
-        canReadObjectRecords: true,
-        canUpdateObjectRecords: false,
-        canSoftDeleteObjectRecords: false,
-        canDestroyObjectRecords: false,
+        canReadAllRecords: true,
+        canCreateAllRecords: false,
+        canUpdateAllRecords: false,
+        canSoftDeleteAllRecords: false,
+        canDestroyAllRecords: false,
       },
     ],
   },
@@ -57,5 +60,7 @@ export default defineApplicationRole({
     // sendInboxMessage requires the AI permission
     SystemPermissionFlag.AI,
     SystemPermissionFlag.UPLOAD_FILE,
+    // the settings tab saves the webhook secrets through updateOneApplicationVariable
+    SystemPermissionFlag.APPLICATIONS,
   ],
 });

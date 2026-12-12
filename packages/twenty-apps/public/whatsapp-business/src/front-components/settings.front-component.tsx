@@ -6,6 +6,6 @@ import { WhatsAppSettings } from 'src/front-components/components/WhatsAppSettin
 export default defineSettingsFrontComponent({
   universalIdentifier: WHATSAPP_SETTINGS_FRONT_COMPONENT_UNIVERSAL_IDENTIFIER,
   name: 'whatsapp-settings',
-  description: 'WhatsApp account health and the workspace members who receive WhatsApp notifications.',
+  description: 'WhatsApp account health, webhook secrets and the workspace members who receive WhatsApp notifications.',
   component: WhatsAppSettings,
 });

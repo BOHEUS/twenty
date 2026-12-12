@@ -1,4 +1,3 @@
-import axios from 'axios';
 import { isDefined } from 'twenty-sdk/utils';
 import { buildWhatsAppApiUrl } from 'src/logic-functions/data/build-whatsapp-api-url.util';
 import {
@@ -36,27 +35,35 @@ export const whatsAppApiRequest = async <TEndpoint extends keyof WhatsAppApiEndp
       return encodeURIComponent(value);
     });
 
-  try {
-    const response = await axios.request({
-      url: buildWhatsAppApiUrl(path),
-      method,
-      params: query,
-      data,
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+  const url = new URL(buildWhatsAppApiUrl(path));
 
-    return response.data;
-  } catch (error) {
-    const metaError = axios.isAxiosError<WhatsAppApiErrorResponse>(error)
-      ? error.response?.data?.error
-      : undefined;
-
-    if (!isDefined(metaError)) {
-      throw error;
+  for (const [key, value] of Object.entries(query ?? {})) {
+    if (isDefined(value)) {
+      url.searchParams.set(key, Array.isArray(value) ? JSON.stringify(value) : String(value));
     }
-
-    throw new Error(
-      `WhatsApp API error ${metaError.code} on ${endpoint}: ${metaError.error_user_msg ?? metaError.message}`,
-    );
   }
+
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(isDefined(data) && { 'Content-Type': 'application/json' }),
+    },
+    body: isDefined(data) ? JSON.stringify(data) : undefined,
+  });
+
+  if (response.ok) {
+    return response.json();
+  }
+
+  const errorBody: WhatsAppApiErrorResponse | undefined = await response.json().catch(() => undefined);
+  const metaError = errorBody?.error;
+
+  if (!isDefined(metaError)) {
+    throw new Error(`WhatsApp API request failed with status ${response.status} on ${endpoint}`);
+  }
+
+  throw new Error(
+    `WhatsApp API error ${metaError.code} on ${endpoint}: ${metaError.error_user_msg ?? metaError.message}`,
+  );
 };
