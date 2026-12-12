@@ -2,11 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CacheLockModule } from 'src/engine/core-modules/cache-lock/cache-lock.module';
-import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
 import { EmailingDomainModule } from 'src/engine/core-modules/emailing-domain/emailing-domain.module';
-import { FileEntity } from 'src/engine/core-modules/file/entities/file.entity';
 import { FileEmailAttachmentModule } from 'src/engine/core-modules/file/file-email-attachment/file-email-attachment.module';
-import { FileUrlModule } from 'src/engine/core-modules/file/file-url/file-url.module';
+import { FileModule } from 'src/engine/core-modules/file/file.module';
 import { FilesFieldModule } from 'src/engine/core-modules/file/files-field/files-field.module';
 import { ConnectedAccountMetadataModule } from 'src/engine/metadata-modules/connected-account/connected-account-metadata.module';
 import { ConnectedAccountEntity } from 'src/engine/metadata-modules/connected-account/entities/connected-account.entity';
@@ -38,12 +36,10 @@ import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibili
 @Module({
   imports: [
     ChannelVisibilityModule,
-    FeatureFlagModule,
     TypeOrmModule.forFeature([
       MessageChannelEntity,
       MessageFolderEntity,
       ConnectedAccountEntity,
-      FileEntity,
     ]),
     CacheLockModule,
     PermissionsModule,
@@ -54,7 +50,7 @@ import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibili
     EmailingDomainModule,
     WorkspaceCacheModule,
     MessagingProviderModule,
-    FileUrlModule,
+    FileModule,
     FilesFieldModule,
     FileEmailAttachmentModule,
   ],
@@ -74,7 +70,6 @@ import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibili
     ApplicationThreadLatestMessagesService,
     ApplicationMessageSendResolver,
     provideWorkspaceScopedRepository(MessageFolderEntity),
-    provideWorkspaceScopedRepository(FileEntity),
   ],
   exports: [MessageChannelMetadataService],
 })

@@ -43,14 +43,10 @@ export const Default: Story = {
     await expect(
       await canvas.findByRole('button', { name: 'Send' }),
     ).toBeDisabled();
-    await expect(
-      canvas.queryByRole('button', { name: 'Attach files' }),
-    ).not.toBeInTheDocument();
   },
 };
 
 export const Attachments: Story = {
-  args: { canAttachFiles: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
@@ -72,8 +68,11 @@ export const Attachments: Story = {
     await userEvent.upload(fileInput, [signedPage, draftPage]);
     await userEvent.click(
       await canvas.findByRole('button', { name: /Remove draft-page/ }),
+      { pointerEventsCheck: 0 },
     );
-    await expect(canvas.queryByText(/draft-page/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(canvas.queryByText(/draft-page/)).not.toBeInTheDocument(),
+    );
 
     await userEvent.click(canvas.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onSendMessage).toHaveBeenCalledTimes(1));
@@ -106,7 +105,7 @@ export const SendingFailed: Story = {
 };
 
 export const Disconnected: Story = {
-  args: { isDisconnected: true, canAttachFiles: true },
+  args: { isDisconnected: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 

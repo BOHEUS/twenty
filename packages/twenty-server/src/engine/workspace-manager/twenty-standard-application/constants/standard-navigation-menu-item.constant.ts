@@ -8,6 +8,17 @@ import { NavigationMenuItemType } from 'src/engine/metadata-modules/navigation-m
 import { i18nLabel } from 'src/engine/workspace-manager/twenty-standard-application/utils/i18n-label.util';
 
 export const STANDARD_NAVIGATION_MENU_ITEMS = {
+  homeTab: {
+    universalIdentifier:
+      STANDARD_NAVIGATION_MENU_ITEM_UNIVERSAL_IDENTIFIERS.homeTab
+        .universalIdentifier,
+    type: NavigationMenuItemType.TAB,
+    name: i18nLabel(
+      msg({ message: `Home`, context: 'navigationMenuItem.name' }),
+    ),
+    icon: 'IconHome',
+    position: -1,
+  },
   inboxSection: {
     universalIdentifier: '20202020-b017-4b17-8b17-c0aba11c0017',
     type: NavigationMenuItemType.SECTION,
@@ -150,11 +161,19 @@ export const STANDARD_NAVIGATION_MENU_ITEMS = {
     builtInSectionKey: 'aiChatChannels',
     position: 1,
   },
+  chatsTabDirectMessages: {
+    universalIdentifier: '20202020-b01a-4b1a-8b1a-c0aba11c001a',
+    type: NavigationMenuItemType.SECTION,
+    builtInSectionKey: 'aiChatDirectMessages',
+    position: 1.5,
+    visibleItemLimit: 5,
+  },
   chatsTabRecentChats: {
     universalIdentifier: '20202020-b019-4b19-8b19-c0aba11c0019',
     type: NavigationMenuItemType.SECTION,
     builtInSectionKey: 'aiChatRecents',
     position: 2,
+    visibleItemLimit: 5,
   },
 } as const;
 

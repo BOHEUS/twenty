@@ -72,44 +72,19 @@ describe('TelegramSettings', () => {
     currentWorkspaceMemberIdMock.mockResolvedValue('member-1');
   });
 
-  afterEach(cleanup);
-
-  it('shows the link to Telegram once a connection is started', async () => {
-    restPostMock.mockResolvedValue({
-      success: true,
-      url: 'https://t.me/TwentyBot?start=token',
-      expiresAt: '2026-11-24T10:10:00.000Z',
-    });
-    const user = userEvent.setup();
-
-    render(<TelegramSettings />);
-    await user.click(screen.getByRole('button', { name: 'Connect Telegram' }));
-
-    expect(
-      await screen.findByRole('link', {
-        name: 'Open Telegram to finish connecting',
-      }),
-    ).toHaveProperty('href', 'https://t.me/TwentyBot?start=token');
-    expect(restPostMock.mock.calls).toEqual([
-      ['/s/telegram/user-links/start', {}],
-    ]);
+  afterEach(() => {
+    cleanup();
   });
 
-  it('shows why a connection could not be started and lets the member retry', async () => {
-    restPostMock.mockResolvedValue({
-      success: false,
-      message: 'Telegram is not configured',
-      error: 'TELEGRAM_BOT_TOKEN must be set',
-    });
-    const user = userEvent.setup();
-
+  it('tells the member where to connect and what to do when the bot stays silent', () => {
     render(<TelegramSettings />);
-    await user.click(screen.getByRole('button', { name: 'Connect Telegram' }));
 
-    expect(await screen.findByText('Telegram is not configured')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Connect Telegram' }),
+      screen.getByText(/open its chat in Telegram and press Start/),
     ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Connect Telegram' }),
+    ).toBeNull();
   });
 
   it('lists connected accounts by name and lets a member disconnect only their own', async () => {

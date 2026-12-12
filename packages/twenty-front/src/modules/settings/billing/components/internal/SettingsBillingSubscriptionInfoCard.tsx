@@ -1,5 +1,4 @@
 import {
-  BillingFieldRow,
   IncludedBillingField,
   type IncludedBillingFieldProps,
   ScheduledBillingChangeField,
@@ -15,6 +14,7 @@ import {
   StyledSettingsBillingCardTitleLabel,
 } from '@/settings/billing/components/internal/SettingsBillingCard';
 import { SettingsTextLink } from '@/settings/components/SettingsTextLink';
+import { DetailFieldRow } from '@/ui/layout/details/components/DetailFieldRow';
 import { WorkspaceMemberAvatarStack } from '@/workspace-member/components/WorkspaceMemberAvatarStack';
 import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
@@ -25,6 +25,7 @@ import {
   IconCalendarDue,
   IconClockPlay,
   IconCoins,
+  IconMail,
   IconSum,
   IconUserCircle,
   IconUsers,
@@ -38,7 +39,7 @@ const STATUS_PILL_COLORS: Record<
   { background: string; color: string }
 > = {
   blue: {
-    background: themeCssVariables.color.blue4,
+    background: themeCssVariables.accent.accent4,
     color: themeCssVariables.accent.accent11,
   },
   gray: {
@@ -143,6 +144,7 @@ const StyledScheduledChangeGrid = styled.div<{ columns: number }>`
 type SettingsBillingSubscriptionInfoCardProps = {
   applicationsSubtotalDetails: string;
   applicationsSubtotalValue?: string;
+  billingEmail?: string | null;
   canDisplaySwitchToMonthlyAction: boolean;
   canDisplaySwitchToYearlyAction: boolean;
   creditsSubtotalDetails?: string;
@@ -151,7 +153,9 @@ type SettingsBillingSubscriptionInfoCardProps = {
   displayedSubscriptionDate?: string;
   headerActions: ReactNode;
   includedPerSeatItems: IncludedBillingFieldProps[];
+  isBillingEmailActionDisabled: boolean;
   isSubscriptionActionDisabled: boolean;
+  onBillingEmailClick: () => void;
   onSwitchToMonthly: () => void;
   onSwitchToYearly: () => void;
   planLabel: string;
@@ -176,6 +180,7 @@ type SettingsBillingSubscriptionInfoCardProps = {
 export const SettingsBillingSubscriptionInfoCard = ({
   applicationsSubtotalDetails,
   applicationsSubtotalValue,
+  billingEmail,
   canDisplaySwitchToMonthlyAction,
   canDisplaySwitchToYearlyAction,
   creditsSubtotalDetails,
@@ -184,7 +189,9 @@ export const SettingsBillingSubscriptionInfoCard = ({
   displayedSubscriptionDate,
   headerActions,
   includedPerSeatItems,
+  isBillingEmailActionDisabled,
   isSubscriptionActionDisabled,
+  onBillingEmailClick,
   onSwitchToMonthly,
   onSwitchToYearly,
   planLabel,
@@ -220,14 +227,14 @@ export const SettingsBillingSubscriptionInfoCard = ({
       </StyledSettingsBillingCardHeader>
       <StyledSettingsBillingCardGridBody>
         <StyledSettingsBillingCardFieldList>
-          <BillingFieldRow label={t`Seats`} Icon={IconUserCircle}>
+          <DetailFieldRow label={t`Seats`} Icon={IconUserCircle}>
             <WorkspaceMemberAvatarStack
               workspaceMembers={workspaceMembers}
               totalWorkspaceMembersCount={totalWorkspaceMembersCount}
               defaultAvatarName={workspaceMemberDefaultName}
             />
-          </BillingFieldRow>
-          <BillingFieldRow label={t`Billing interval`} Icon={IconClockPlay}>
+          </DetailFieldRow>
+          <DetailFieldRow label={t`Billing interval`} Icon={IconClockPlay}>
             <StyledBillingIntervalValue>
               {currentIntervalLabel}
               {canDisplaySwitchToYearlyAction && (
@@ -261,45 +268,56 @@ export const SettingsBillingSubscriptionInfoCard = ({
                 </>
               )}
             </StyledBillingIntervalValue>
-          </BillingFieldRow>
+          </DetailFieldRow>
           {isDefined(displayedSubscriptionDate) && (
-            <BillingFieldRow
+            <DetailFieldRow
               label={subscriptionDateLabel}
               Icon={IconCalendarDue}
             >
               {displayedSubscriptionDate}
-            </BillingFieldRow>
+            </DetailFieldRow>
+          )}
+          {isDefined(billingEmail) && (
+            <DetailFieldRow label={t`Billing email`} Icon={IconMail}>
+              <SettingsTextLink
+                title={t`Change billing email`}
+                onClick={onBillingEmailClick}
+                disabled={isBillingEmailActionDisabled}
+              >
+                {billingEmail}
+              </SettingsTextLink>
+            </DetailFieldRow>
           )}
         </StyledSettingsBillingCardFieldList>
         <StyledSettingsBillingCardFieldListWithDivider>
-          <BillingFieldRow label={t`Seats`} Icon={IconUsers}>
+          <DetailFieldRow label={t`Seats`} Icon={IconUsers}>
             {seatsSubtotalValue}
             {seatsSubtotalDetails && (
               <StyledSecondaryText>{seatsSubtotalDetails}</StyledSecondaryText>
             )}
-          </BillingFieldRow>
-          <BillingFieldRow label={t`Credit pack`} Icon={IconCoins}>
+          </DetailFieldRow>
+          <DetailFieldRow label={t`Credit pack`} Icon={IconCoins}>
             {creditsSubtotalValue}
             {creditsSubtotalDetails && (
               <StyledSecondaryText>
                 {creditsSubtotalDetails}
               </StyledSecondaryText>
             )}
-          </BillingFieldRow>
+          </DetailFieldRow>
           {isDefined(applicationsSubtotalValue) && (
-            <BillingFieldRow label={t`Apps`} Icon={IconApps}>
+            <DetailFieldRow label={t`Apps`} Icon={IconApps}>
               {applicationsSubtotalValue}
               <StyledSecondaryText>
                 {applicationsSubtotalDetails}
               </StyledSecondaryText>
-            </BillingFieldRow>
+            </DetailFieldRow>
           )}
-          <BillingFieldRow label={t`Total`} Icon={IconSum}>
+          <DetailFieldRow label={t`Total`} Icon={IconSum}>
             {totalValue}
             {isDefined(totalIntervalSubtitle) && (
               <StyledSecondaryText>{totalIntervalSubtitle}</StyledSecondaryText>
             )}
-          </BillingFieldRow>
+          </DetailFieldRow>
         </StyledSettingsBillingCardFieldListWithDivider>
       </StyledSettingsBillingCardGridBody>
       {hasIncludedPerSeatItems && (

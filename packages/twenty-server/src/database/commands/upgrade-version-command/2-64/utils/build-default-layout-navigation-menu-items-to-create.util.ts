@@ -81,6 +81,8 @@ export const buildDefaultLayoutNavigationMenuItemsToCreate = ({
     link: null,
     nativePageKey: null,
     builtInSectionKey,
+    visibleItemLimit: null,
+    conditionalAvailability: null,
     isActive: true,
     overrides: null,
     userWorkspaceId: null,

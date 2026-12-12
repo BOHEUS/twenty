@@ -14,6 +14,8 @@ import { createStore, Provider } from 'jotai';
 import { type ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { NavigationMenuItemType } from 'twenty-shared/types';
+import { isDefined } from 'twenty-shared/utils';
+import { FeatureFlagKey } from '~/generated-metadata/graphql';
 
 jest.mock('@/ai-chat/composer/hooks/useSwitchToNewAiChat');
 jest.mock('@/settings/roles/hooks/useHasPermissionFlag');
@@ -22,15 +24,12 @@ jest.mock(
   '@/navigation-menu-item/display/hooks/useWorkspaceNavigationMenuContainers',
 );
 
-let mockUnreadOpenThreadCount = 0;
-
 jest.mock(
   '@/navigation-menu-item/display/hooks/useNavigationMenuChatAttention',
   () => ({
     useNavigationMenuChatAttention: () => ({
-      getTabChatAttention: (tabId: string | null) =>
-        tabId === 'sales-tab' ? 'needs-input' : null,
-      unreadOpenThreadCount: mockUnreadOpenThreadCount,
+      getTabChatAttentionLevel: (tabId: string | null) =>
+        tabId === null || tabId === 'sales-tab' ? 'RED' : 'NONE',
     }),
   }),
 );
@@ -92,6 +91,14 @@ const renderMobileNavigationBarItems = (
   return { result, store };
 };
 
+const enableFeatureFlags = (enabledFeatureFlags: FeatureFlagKey[]) =>
+  jest
+    .mocked(useIsFeatureEnabled)
+    .mockImplementation(
+      (featureFlag) =>
+        isDefined(featureFlag) && enabledFeatureFlags.includes(featureFlag),
+    );
+
 const tapItem = (
   result: { current: { items: { name: string; onClick: () => void }[] } },
   name: string,
@@ -102,7 +109,6 @@ describe('useMobileNavigationBarItems', () => {
     jest.clearAllMocks();
     localStorage.clear();
 
-    mockUnreadOpenThreadCount = 0;
     jest.mocked(useHasPermissionFlag).mockReturnValue(true);
     jest.mocked(useIsFeatureEnabled).mockReturnValue(false);
     jest.mocked(useWorkspaceNavigationMenuContainers).mockReturnValue([]);
@@ -137,8 +143,8 @@ describe('useMobileNavigationBarItems', () => {
     expect(
       result.current.items.find(({ name }) => name === 'tab-sales-tab'),
     ).toMatchObject({
-      label: 'Sales, needs your input',
-      attention: 'needs-input',
+      label: 'Sales, needs your attention',
+      attentionLevel: 'RED',
       hasDividerAfter: true,
     });
 
@@ -148,50 +154,67 @@ describe('useMobileNavigationBarItems', () => {
     expect(result.current.activeItemName).toBe('tab-sales-tab');
   });
 
-  it('swaps the new chat for the inbox when the inbox is enabled', () => {
-    jest.mocked(useIsFeatureEnabled).mockReturnValue(true);
+  it('drops the attention from Home on the home page only', () => {
+    const getHomeItem = (pathname: string) =>
+      renderMobileNavigationBarItems(pathname).result.current.items.find(
+        ({ name }) => name === 'home',
+      );
+
+    expect(getHomeItem('/home')).toMatchObject({
+      label: 'Home',
+      attentionLevel: 'NONE',
+    });
+    expect(getHomeItem('/objects/people')).toMatchObject({
+      label: 'Home, needs your attention',
+      attentionLevel: 'RED',
+    });
+  });
+
+  it('drops the attention from the sidebar tab that is open', () => {
+    jest
+      .mocked(useWorkspaceNavigationMenuContainers)
+      .mockReturnValue([SALES_TAB]);
+
+    const { result } = renderMobileNavigationBarItems('/objects/people');
+
+    act(() => tapItem(result, 'tab-sales-tab'));
+
+    expect(
+      result.current.items.find(({ name }) => name === 'tab-sales-tab'),
+    ).toMatchObject({ label: 'Sales', attentionLevel: 'NONE' });
+  });
+
+  it('labels an unnamed sidebar tab "Tab"', () => {
+    jest
+      .mocked(useWorkspaceNavigationMenuContainers)
+      .mockReturnValue([{ ...SALES_TAB, id: 'unnamed-tab', name: '' }]);
+
+    const { result } = renderMobileNavigationBarItems('/objects/people');
+
+    expect(
+      result.current.items.find(({ name }) => name === 'tab-unnamed-tab'),
+    ).toMatchObject({ label: 'Tab' });
+  });
+
+  it('drops the new chat without adding an inbox when the inbox is enabled', () => {
+    enableFeatureFlags([FeatureFlagKey.IS_AI_CHAT_INBOX_ENABLED]);
 
     const { result } = renderMobileNavigationBarItems('/objects/people');
 
     expect(result.current.items.map(({ name }) => name)).toEqual([
       'home',
-      'inbox',
       'search',
     ]);
-
-    act(() => tapItem(result, 'inbox'));
-
-    expect(result.current.location.pathname).toBe('/inbox');
-    expect(result.current.activeItemName).toBe('inbox');
   });
 
   it('keeps the inbox active while a thread is open', () => {
-    jest.mocked(useIsFeatureEnabled).mockReturnValue(true);
+    enableFeatureFlags([FeatureFlagKey.IS_AI_CHAT_INBOX_ENABLED]);
 
     const { result } = renderMobileNavigationBarItems(
       '/inbox/7d2f4a6e-3c1b-4e8a-9f0d-2b5c6a7e8f91',
     );
 
     expect(result.current.activeItemName).toBe('inbox');
-  });
-
-  it('marks the inbox unread outside the inbox only', () => {
-    jest.mocked(useIsFeatureEnabled).mockReturnValue(true);
-    mockUnreadOpenThreadCount = 2;
-
-    const getInboxItem = (pathname: string) =>
-      renderMobileNavigationBarItems(pathname).result.current.items.find(
-        ({ name }) => name === 'inbox',
-      );
-
-    expect(getInboxItem('/objects/people')).toMatchObject({
-      label: 'Inbox, unread',
-      attention: 'unread',
-    });
-    expect(getInboxItem('/inbox')).toMatchObject({
-      label: 'Inbox',
-      attention: null,
-    });
   });
 
   it('drops the new chat when the workspace has no AI permission', () => {

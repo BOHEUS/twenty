@@ -51,6 +51,8 @@ export const buildFavoritesNavigationMenuSectionToCreate = ({
     link: null,
     nativePageKey: null,
     builtInSectionKey: favoritesSectionDefinition.builtInSectionKey,
+    visibleItemLimit: null,
+    conditionalAvailability: null,
     isActive: true,
     overrides: null,
     userWorkspaceId: null,

@@ -10,7 +10,12 @@ import ms from 'ms';
 import { PasswordUpdateNotifyEmail, renderEmail } from 'twenty-emails';
 import { PermissionFlagType } from 'twenty-shared/constants';
 import { AppPath, ConnectedAccountProvider } from 'twenty-shared/types';
-import { assertIsDefinedOrThrow, isDefined } from 'twenty-shared/utils';
+import {
+  assertIsDefinedOrThrow,
+  isDefined,
+  isLoopbackHostname,
+  validateRedirectUri,
+} from 'twenty-shared/utils';
 import { IsNull, Repository } from 'typeorm';
 
 import {
@@ -43,21 +48,17 @@ import { type GoogleRequest } from 'src/engine/core-modules/auth/strategies/goog
 import { type MicrosoftRequest } from 'src/engine/core-modules/auth/strategies/microsoft.auth.strategy';
 import { AccessTokenService } from 'src/engine/core-modules/auth/token/services/access-token.service';
 import { LoginTokenService } from 'src/engine/core-modules/auth/token/services/login-token.service';
-import { RefreshTokenService } from 'src/engine/core-modules/auth/token/services/refresh-token.service';
 import { SsoExchangeTokenService } from 'src/engine/core-modules/auth/token/services/sso-exchange-token.service';
 import { AuthContextUser } from 'src/engine/core-modules/auth/types/auth-context.type';
-import { JwtTokenTypeEnum } from 'src/engine/core-modules/auth/types/jwt-token-type.enum';
 import {
   type AuthProviderWithPasswordType,
   type ExistingUserOrNewUser,
   type SignInUpBaseParams,
   type SignInUpNewUserPayload,
 } from 'src/engine/core-modules/auth/types/sign-in-up.type';
-import { assertIssuerIsPublishedOrThrow } from 'src/engine/core-modules/auth/utils/assert-issuer-is-published.util';
 import { assertUserPasswordIsValidOrThrow } from 'src/engine/core-modules/auth/utils/assert-user-password-is-valid-or-throw.util';
+import { isOAuthIssuerServedByOrigins } from 'src/engine/core-modules/application/application-oauth/utils/is-oauth-issuer-served-by-origins.util';
 import { isOAuthResourceServedByOrigins } from 'src/engine/core-modules/application/application-oauth/utils/is-oauth-resource-served-by-origins.util';
-import { isLoopbackHostname } from 'src/engine/core-modules/auth/utils/is-loopback-hostname.util';
-import { validateRedirectUri } from 'src/engine/core-modules/auth/utils/validate-redirect-uri.util';
 import { DomainServerConfigService } from 'src/engine/core-modules/domain/domain-server-config/services/domain-server-config.service';
 import { WorkspaceDomainsService } from 'src/engine/core-modules/domain/workspace-domains/services/workspace-domains.service';
 import { WorkspaceDomainConfig } from 'src/engine/core-modules/domain/workspace-domains/types/workspace-domain-config.type';
@@ -91,7 +92,6 @@ export class AuthService {
     private readonly ssoExchangeTokenService: SsoExchangeTokenService,
     private readonly workspaceDomainsService: WorkspaceDomainsService,
     private readonly domainServerConfigService: DomainServerConfigService,
-    private readonly refreshTokenService: RefreshTokenService,
     private readonly loginTokenService: LoginTokenService,
     private readonly guardRedirectService: GuardRedirectService,
     private readonly userWorkspaceService: UserWorkspaceService,
@@ -438,22 +438,15 @@ export class AuthService {
       workspaceId,
       authProvider,
     });
-    const refreshToken = await this.refreshTokenService.generateRefreshToken({
-      userId: user.id,
-      workspaceId,
-      authProvider,
-      targetedTokenType: JwtTokenTypeEnum.ACCESS,
-    });
 
     return {
       tokens: {
         accessOrWorkspaceAgnosticToken: accessToken,
-        refreshToken,
       },
     };
   }
 
-  async generateImpersonationAccessTokenAndRefreshToken({
+  async generateImpersonationAccessToken({
     workspaceId,
     impersonatorUserWorkspaceId,
     impersonatedUserWorkspaceId,
@@ -489,18 +482,6 @@ export class AuthService {
       impersonatorUserWorkspaceId,
       impersonatedUserWorkspaceId,
     });
-    const refreshToken = await this.refreshTokenService.generateRefreshToken(
-      {
-        userId: impersonatedUserId,
-        workspaceId,
-        authProvider: AuthProviderEnum.Impersonation,
-        targetedTokenType: JwtTokenTypeEnum.ACCESS,
-        isImpersonating: true,
-        impersonatorUserWorkspaceId,
-        impersonatedUserWorkspaceId,
-      },
-      true,
-    );
 
     void eventLogContext.insertWorkspaceEvent(IMPERSONATION_EVENT, {
       level: impersonationLevel,
@@ -511,7 +492,6 @@ export class AuthService {
     return {
       tokens: {
         accessOrWorkspaceAgnosticToken: accessToken,
-        refreshToken,
       },
     };
   }
@@ -668,16 +648,23 @@ export class AuthService {
     }
 
     const { resource } = authorizeAppInput;
+    const servedOrigins = this.getServedOrigins({ workspace, requestBaseUrl });
 
     if (
       isDefined(resource) &&
-      !isOAuthResourceServedByOrigins({
-        resource,
-        origins: this.getServedOrigins({ workspace, requestBaseUrl }),
-      })
+      !isOAuthResourceServedByOrigins({ resource, origins: servedOrigins })
     ) {
       throw new AuthException(
         `Unknown resource '${resource}'`,
+        AuthExceptionCode.FORBIDDEN_EXCEPTION,
+      );
+    }
+
+    const issuer = authorizeAppInput.issuer ?? requestBaseUrl;
+
+    if (!isOAuthIssuerServedByOrigins({ issuer, origins: servedOrigins })) {
+      throw new AuthException(
+        `Unknown issuer '${issuer}'`,
         AuthExceptionCode.FORBIDDEN_EXCEPTION,
       );
     }
@@ -717,14 +704,6 @@ export class AuthService {
 
     redirectUriValidation.parsed.searchParams.set('code', authorizationCode);
 
-    const issuer = authorizeAppInput.issuer ?? requestBaseUrl;
-
-    assertIssuerIsPublishedOrThrow({
-      issuer,
-      requestBaseUrl,
-      serverUrl: this.twentyConfigService.get('SERVER_URL'),
-    });
-
     redirectUriValidation.parsed.searchParams.set('iss', issuer);
 
     if (authorizeAppInput.state) {
@@ -750,6 +729,7 @@ export class AuthService {
     return [
       requestBaseUrl,
       this.twentyConfigService.get('SERVER_URL'),
+      this.domainServerConfigService.getFrontUrl().toString(),
       this.domainServerConfigService.getBaseUrl().toString(),
       subdomainUrl,
       customUrl,
@@ -1072,6 +1052,7 @@ export class AuthService {
       billingCheckoutSessionState,
       locale,
       returnToPath,
+      action,
     }: MicrosoftRequest['user'] | GoogleRequest['user'],
     authProvider: AuthProviderEnum.Google | AuthProviderEnum.Microsoft,
   ): Promise<string> {
@@ -1110,6 +1091,7 @@ export class AuthService {
           ...(isNonEmptyString(returnToPath) && returnToPath.startsWith('/')
             ? { returnToPath }
             : {}),
+          ...(action === 'create-new-workspace' ? { action } : {}),
         },
         hash: `ssoExchangeToken=${ssoExchangeToken.token}`,
       });

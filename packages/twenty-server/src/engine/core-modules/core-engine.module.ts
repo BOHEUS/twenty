@@ -78,9 +78,11 @@ import { AiBillingModule } from 'src/engine/metadata-modules/ai/ai-billing/ai-bi
 import { AiModelsModule } from 'src/engine/metadata-modules/ai/ai-models/ai-models.module';
 import { PageLayoutModule } from 'src/engine/metadata-modules/page-layout/page-layout.module';
 import { RoleModule } from 'src/engine/metadata-modules/role/role.module';
+import { AgentChatThreadAccessModule } from 'src/engine/permissions/agent-chat-thread-access/agent-chat-thread-access.module';
 import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibility/channel-visibility.module';
 import { RowLevelPermissionModule } from 'src/engine/metadata-modules/row-level-permission-predicate/row-level-permission.module';
 import { RecordShareModule } from 'src/engine/permissions/record-share/record-share.module';
+import { MetadataShareModule } from 'src/engine/permissions/metadata-share/metadata-share.module';
 import { SubscriptionsModule } from 'src/engine/subscriptions/subscriptions.module';
 import { CodeInterpreterSessionCleanupModule } from 'src/engine/core-modules/code-interpreter/crons/code-interpreter-session-cleanup.module';
 import { TrashCleanupModule } from 'src/engine/trash-cleanup/trash-cleanup.module';
@@ -89,6 +91,7 @@ import { AiToolCallAnswerModule } from 'src/engine/metadata-modules/ai/ai-tool-c
 import { ClientConfigModule } from './client-config/client-config.module';
 import { EventLogsViewerModule } from './event-logs/event-logs-viewer.module';
 import { FileApiModule } from './file/file-api.module';
+import { StoredFormulaFieldModule } from 'src/engine/core-modules/stored-formula-field/stored-formula-field.module';
 
 @Module({
   imports: [
@@ -104,6 +107,7 @@ import { FileApiModule } from './file/file-api.module';
     AccessPolicyModule,
     FileApiModule,
     RecordShareModule,
+    MetadataShareModule,
     RowLevelPermissionModule,
     OpenApiModule,
     WebPushModule,
@@ -142,6 +146,7 @@ import { FileApiModule } from './file/file-api.module';
     LabModule,
     RoleModule,
     ChannelVisibilityModule,
+    AgentChatThreadAccessModule,
     RedisClientModule,
     WorkspaceQueryRunnerModule,
     WorkspaceResolverNameMapCacheModule,
@@ -188,6 +193,7 @@ import { FileApiModule } from './file/file-api.module';
     EventLogsViewerModule,
     PreInstalledAppsModule,
     AppBillingModule,
+    StoredFormulaFieldModule,
   ],
   providers: [
     {

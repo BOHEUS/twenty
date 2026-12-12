@@ -1,11 +1,13 @@
 import { msg } from '@lingui/core/macro';
-import { FieldMetadataType } from 'twenty-shared/types';
+import { type FieldMetadataFormula, RelationType } from 'twenty-shared/types';
 import {
-  compileFormulaExpression,
-  getFieldMetadataFormulaCurrencyCodeExpression,
-  getFieldMetadataFormulaExpression,
+  getFieldMetadataFormulaEvaluation,
+  getFieldMetadataFormulaTree,
   isDefined,
+  isFormulaFieldMetadata,
   isFormulaFieldMetadataType,
+  listFieldMetadataFormulaFieldNodes,
+  printFieldMetadataFormula,
 } from 'twenty-shared/utils';
 
 import { FieldMetadataExceptionCode } from 'src/engine/metadata-modules/field-metadata/field-metadata.exception';
@@ -15,11 +17,14 @@ import {
   type FormulaSourceUniversalFlatFieldMetadata,
   type FormulaSourceUniversalFlatObjectMetadata,
 } from 'src/engine/metadata-modules/formula-field/utils/build-formula-field-descriptors-from-universal-flat-entity-maps.util';
+import { buildInvalidFormulaError } from 'src/engine/metadata-modules/formula-field/utils/build-invalid-formula-error.util';
 import { buildFormulaSqlReferenceResolverFromDescriptors } from 'src/engine/metadata-modules/formula-field/utils/build-formula-sql-reference-resolver-from-descriptors.util';
 import { compileFormulaFieldToSql } from 'src/engine/metadata-modules/formula-field/utils/compile-formula-field-to-sql.util';
-import { isFieldMetadataFormulaUnchanged } from 'src/engine/metadata-modules/formula-field/utils/is-field-metadata-formula-unchanged.util';
+import { doesFormulaFieldReadItself } from 'src/engine/metadata-modules/formula-field/utils/does-formula-field-read-itself.util';
+import { isFieldMetadataFormulaEvaluationValid } from 'src/engine/metadata-modules/formula-field/utils/is-field-metadata-formula-evaluation-valid.util';
 import { type UniversalFlatFieldMetadata } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-field-metadata.type';
 import { type UniversalFlatObjectMetadata } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-object-metadata.type';
+import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
 type FormulaSourceUniversalFlatFieldMetadataMaps = {
   byUniversalIdentifier: Partial<
@@ -27,33 +32,43 @@ type FormulaSourceUniversalFlatFieldMetadataMaps = {
   >;
 };
 
+const buildMissingExpressionErrors = (
+  formula: FieldMetadataFormula,
+): FlatFieldMetadataValidationError[] => [
+  {
+    code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
+    message: 'Formula must have a non-empty expression',
+    userFriendlyMessage: msg`A formula needs an expression`,
+    value: formula,
+  },
+];
+
 export const validateFlatFieldMetadataFormula = ({
   flatFieldMetadataToValidate: {
     name,
     type,
     universalIdentifier,
-    universalSettings,
+    formula,
     objectMetadataUniversalIdentifier,
     isUnique,
     isSearchable,
   },
-  existingUniversalSettings,
+  existingFormula,
   universalFlatObjectMetadataMaps,
   universalFlatFieldMetadataMaps,
   pendingUniversalFlatFieldMetadataMaps,
-  isFormulaFieldEnabled,
 }: {
   flatFieldMetadataToValidate: Pick<
     UniversalFlatFieldMetadata,
     | 'name'
     | 'type'
     | 'universalIdentifier'
-    | 'universalSettings'
+    | 'formula'
     | 'objectMetadataUniversalIdentifier'
     | 'isUnique'
     | 'isSearchable'
   >;
-  existingUniversalSettings?: UniversalFlatFieldMetadata['universalSettings'];
+  existingFormula?: UniversalFlatFieldMetadata['formula'];
   universalFlatObjectMetadataMaps: {
     byUniversalIdentifier: Partial<
       Record<
@@ -68,13 +83,8 @@ export const validateFlatFieldMetadataFormula = ({
   };
   universalFlatFieldMetadataMaps: FormulaSourceUniversalFlatFieldMetadataMaps;
   pendingUniversalFlatFieldMetadataMaps?: FormulaSourceUniversalFlatFieldMetadataMaps;
-  isFormulaFieldEnabled: boolean;
 }): FlatFieldMetadataValidationError[] => {
-  if (
-    !isDefined(universalSettings) ||
-    !('formula' in universalSettings) ||
-    !isDefined(universalSettings.formula)
-  ) {
+  if (!isDefined(formula)) {
     return [];
   }
 
@@ -89,36 +99,34 @@ export const validateFlatFieldMetadataFormula = ({
     ];
   }
 
-  const expression = getFieldMetadataFormulaExpression({
-    settings: universalSettings,
-  });
-
-  if (!isDefined(expression)) {
+  if (!isFieldMetadataFormulaEvaluationValid(formula.evaluation)) {
     return [
       {
         code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
-        message: 'Formula must have a non-empty expression',
-        userFriendlyMessage: msg`A formula needs an expression`,
-        value: universalSettings.formula,
+        message: `Unknown formula evaluation "${formula.evaluation}": use QUERY_TIME, WRITE_TIME or STORED`,
+        userFriendlyMessage: msg`Unknown formula evaluation: use QUERY_TIME, WRITE_TIME or STORED`,
+        value: formula.evaluation,
       },
     ];
   }
 
-  // An existing formula stays editable when the flag is turned off
   if (
-    !isFormulaFieldEnabled &&
-    !isFieldMetadataFormulaUnchanged({
-      settings: universalSettings,
-      existingSettings: existingUniversalSettings,
-    })
+    isDefined(formula?.tree) &&
+    !isDefined(getFieldMetadataFormulaTree({ formula }))
   ) {
     return [
       {
         code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
-        message: 'Formula fields are not enabled for this workspace',
-        userFriendlyMessage: msg`Formula fields are not enabled for this workspace`,
+        message:
+          'Invalid formula: its tree is not an expression tree, write the formula as text instead',
+        userFriendlyMessage: msg`Invalid formula: write it as text`,
+        value: formula,
       },
     ];
+  }
+
+  if (!isFormulaFieldMetadata({ formula })) {
+    return buildMissingExpressionErrors(formula);
   }
 
   const universalFlatObjectMetadata =
@@ -167,53 +175,17 @@ export const validateFlatFieldMetadataFormula = ({
       pendingUniversalFlatFieldMetadataMaps?.byUniversalIdentifier ?? {},
     ).filter(isDefined),
   }).filter((formulaFieldDescriptor) => formulaFieldDescriptor.name !== name);
-  const currencyCodeExpression = getFieldMetadataFormulaCurrencyCodeExpression({
-    settings: universalSettings,
+  const { expression, currencyCodeExpression } = printFieldMetadataFormula({
+    formula,
+    fields,
   });
 
-  if (
-    type === FieldMetadataType.CURRENCY &&
-    !isDefined(currencyCodeExpression)
-  ) {
-    errors.push({
-      code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
-      message: 'A currency formula needs a currency code expression',
-      userFriendlyMessage: msg`A currency formula needs a currency code`,
-    });
+  if (!isDefined(expression)) {
+    return buildMissingExpressionErrors(formula);
   }
 
-  const toInvalidFormulaError = ({
-    errorMessage,
-    value,
-  }: {
-    errorMessage: string;
-    value: string;
-  }): FlatFieldMetadataValidationError => ({
-    code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
-    message: `Invalid formula: ${errorMessage}`,
-    userFriendlyMessage: msg`Invalid formula: ${errorMessage}`,
-    value,
-  });
-  const syntaxErrors = [expression, currencyCodeExpression]
-    .filter(isDefined)
-    .flatMap((formulaExpression) => {
-      const compilation = compileFormulaExpression({
-        expression: formulaExpression,
-        fields,
-      });
-
-      return compilation.isValid
-        ? []
-        : [
-            toInvalidFormulaError({
-              errorMessage: compilation.errorMessage,
-              value: formulaExpression,
-            }),
-          ];
-    });
-
-  if (errors.length > 0 || syntaxErrors.length > 0) {
-    return [...errors, ...syntaxErrors];
+  if (errors.length > 0) {
+    return errors;
   }
 
   const sqlCompilation = compileFormulaFieldToSql({
@@ -224,15 +196,123 @@ export const validateFlatFieldMetadataFormula = ({
     resolveReference: buildFormulaSqlReferenceResolverFromDescriptors({
       fields,
     }),
+    // Only the types are checked here, so any table stands for the related records
+    resolveAggregationSource: (relationFieldName) => {
+      const isToManyRelation = fields.some(
+        (field) =>
+          field.name === relationFieldName &&
+          field.relationType === RelationType.ONE_TO_MANY,
+      );
+
+      if (!isToManyRelation) {
+        return undefined;
+      }
+
+      return {
+        tableSql: escapeIdentifier(relationFieldName),
+        joinColumnName: 'id',
+      };
+    },
   });
 
   if (!sqlCompilation.isValid) {
     return [
-      toInvalidFormulaError({
+      buildInvalidFormulaError({
         errorMessage: sqlCompilation.errorMessage,
         value: expression,
       }),
     ];
+  }
+
+  if (
+    doesFormulaFieldReadItself({
+      universalIdentifier,
+      formula,
+      findFormula: (fieldUniversalIdentifier) =>
+        (
+          pendingUniversalFlatFieldMetadataMaps?.byUniversalIdentifier[
+            fieldUniversalIdentifier
+          ] ??
+          universalFlatFieldMetadataMaps.byUniversalIdentifier[
+            fieldUniversalIdentifier
+          ]
+        )?.formula,
+    })
+  ) {
+    return [
+      {
+        code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
+        message:
+          'A formula cannot read its own value, directly or through other formulas',
+        userFriendlyMessage: msg`A formula cannot read its own value, directly or through other formulas`,
+        value: expression,
+      },
+    ];
+  }
+
+  const existingEvaluation = getFieldMetadataFormulaEvaluation({
+    formula: existingFormula,
+  });
+  const evaluation = getFieldMetadataFormulaEvaluation({ formula });
+  const findReadingFormulaFieldNames = ({
+    shouldKeepWriteTimeOnly,
+  }: {
+    shouldKeepWriteTimeOnly: boolean;
+  }) =>
+    Object.values({
+      ...universalFlatFieldMetadataMaps.byUniversalIdentifier,
+      ...pendingUniversalFlatFieldMetadataMaps?.byUniversalIdentifier,
+    })
+      .filter(isDefined)
+      .filter(
+        (readingField) =>
+          readingField.universalIdentifier !== universalIdentifier &&
+          (!shouldKeepWriteTimeOnly ||
+            getFieldMetadataFormulaEvaluation(readingField) === 'WRITE_TIME') &&
+          listFieldMetadataFormulaFieldNodes({
+            formula: readingField.formula,
+          }).some(
+            ({ fieldUniversalIdentifier }) =>
+              fieldUniversalIdentifier === universalIdentifier,
+          ),
+      )
+      .map((readingField) => readingField.name);
+
+  // A plain field counts too: formulas may already read it before it becomes a formula
+  if (evaluation === 'QUERY_TIME' && existingEvaluation !== 'QUERY_TIME') {
+    const readingFormulaFieldNames = findReadingFormulaFieldNames({
+      shouldKeepWriteTimeOnly: false,
+    });
+    const readingFormulaFieldNamesText = readingFormulaFieldNames.join(', ');
+
+    return readingFormulaFieldNames.length === 0
+      ? []
+      : [
+          {
+            code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
+            message: `Other formulas read this one, so it must stay stored: ${readingFormulaFieldNamesText}`,
+            userFriendlyMessage: msg`Other formulas read this one, so it must stay stored: ${readingFormulaFieldNamesText}`,
+            value: readingFormulaFieldNames,
+          },
+        ];
+  }
+
+  if (evaluation === 'STORED' && existingEvaluation !== 'STORED') {
+    const readingFormulaFieldNames = findReadingFormulaFieldNames({
+      shouldKeepWriteTimeOnly: true,
+    });
+    const readingFormulaFieldNamesText = readingFormulaFieldNames.join(', ');
+
+    return readingFormulaFieldNames.length === 0
+      ? []
+      : [
+          {
+            code: FieldMetadataExceptionCode.INVALID_FIELD_INPUT,
+            message: `Formulas computed on save read this one, so it must stay computed on save: ${readingFormulaFieldNamesText}`,
+            userFriendlyMessage: msg`Formulas computed on save read this one, so it must stay computed on save: ${readingFormulaFieldNamesText}`,
+            value: readingFormulaFieldNames,
+          },
+        ];
   }
 
   return [];
