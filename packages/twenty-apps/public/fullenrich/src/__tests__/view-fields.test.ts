@@ -42,7 +42,7 @@ describe('standard index view fields', () => {
   it('should attach every company field to the standard company index view', async () => {
     const viewFields = await loadViewFields('company');
 
-    expect(viewFields).toHaveLength(12);
+    expect(viewFields).toHaveLength(13);
     for (const viewField of viewFields) {
       expect(viewField.viewUniversalIdentifier).toBe(
         COMPANY_INDEX_VIEW_UNIVERSAL_IDENTIFIER,

@@ -47,6 +47,7 @@ describe('enrichPeople', () => {
 
     expect(result).toEqual({
       submitted: 2,
+      reverseEmailLookups: 0,
       skipped: 0,
       enrichmentId: 'enrichment-id',
     });
@@ -63,8 +64,40 @@ describe('enrichPeople', () => {
       ],
     });
 
-    expect(result).toEqual({ submitted: 0, skipped: 1 });
+    expect(result).toEqual({
+      submitted: 0,
+      reverseEmailLookups: 0,
+      skipped: 1,
+    });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('should look up a person without a LinkedIn URL by their email', async () => {
+    const result = await enrichPeople({
+      people: [
+        buildPerson({
+          name: { firstName: 'John', lastName: '' },
+          linkedinLink: { primaryLinkLabel: '', primaryLinkUrl: '' },
+          emails: {
+            primaryEmail: 'john@winterfell.com',
+            additionalEmails: null,
+          },
+        }),
+      ],
+    });
+
+    expect(result).toEqual({
+      submitted: 0,
+      reverseEmailLookups: 1,
+      skipped: 0,
+      reverseEmailEnrichmentId: 'enrichment-id',
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      'https://app.fullenrich.com/api/v2/contact/reverse/email/bulk',
+      expect.objectContaining({
+        body: expect.stringContaining('"email":"john@winterfell.com"'),
+      }),
+    );
   });
 
   it('should ask the job runner to redeliver when rate limited', async () => {

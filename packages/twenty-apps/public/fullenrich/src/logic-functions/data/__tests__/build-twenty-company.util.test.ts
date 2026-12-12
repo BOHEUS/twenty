@@ -29,6 +29,7 @@ describe('buildTwentyCompany', () => {
           offices: [{ line1: '456 Broadway', line2: 'New York, NY 10013, US' }],
         },
         industry: { main_industry: 'Software Development' },
+        revenue: { range: '$10M-$50M', confidence: 'HIGH' },
         specialties: ['Data Enrichment'],
         social_profiles: {
           professional_network: {
@@ -47,6 +48,7 @@ describe('buildTwentyCompany', () => {
       fullEnrichHeadcountRange: '201-500',
       fullEnrichCompanyType: 'PRIVATELY_HELD',
       fullEnrichIndustry: 'Software Development',
+      fullEnrichRevenueRange: '$10M-$50M',
       fullEnrichYearFounded: 2010,
       fullEnrichLinkedinFollowerCount: 12000,
       fullEnrichEnrichedAt: ENRICHED_AT,

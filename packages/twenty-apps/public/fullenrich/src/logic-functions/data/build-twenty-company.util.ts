@@ -91,16 +91,24 @@ export const buildTwentyCompany = ({
       fullEnrichYearFounded: company.year_founded,
     }),
     ...(!!company.headcount && { fullEnrichHeadcount: company.headcount }),
-    ...(isDefined(headcountRange) && { fullEnrichHeadcountRange: headcountRange }),
+    ...(isDefined(headcountRange) && {
+      fullEnrichHeadcountRange: headcountRange,
+    }),
     ...(isDefined(companyType) && { fullEnrichCompanyType: companyType }),
     ...(isNonEmptyString(company.industry?.main_industry) && {
       fullEnrichIndustry: company.industry.main_industry,
+    }),
+    ...(isNonEmptyString(company.revenue?.range) && {
+      fullEnrichRevenueRange: company.revenue.range,
     }),
     ...(!!company.specialties?.length && {
       fullEnrichSpecialties: company.specialties,
     }),
     ...(isNonEmptyString(company.logo_url) && {
-      fullEnrichLogo: { primaryLinkLabel: '', primaryLinkUrl: company.logo_url },
+      fullEnrichLogo: {
+        primaryLinkLabel: '',
+        primaryLinkUrl: company.logo_url,
+      },
     }),
     ...(!!company.locations?.offices?.length && {
       fullEnrichOfficeLocations: company.locations.offices,

@@ -1,7 +1,10 @@
 import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { chunk } from 'src/logic-functions/utils/chunk.util';
-import { type TwentyCompany, type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import {
+  type TwentyCompany,
+  type TwentyPerson,
+} from 'src/logic-functions/types/twenty.types';
 
 const QUERY_PAGE_SIZE = 200;
 
@@ -55,6 +58,7 @@ const COMPANY_SELECTION = {
   fullEnrichHeadcountRange: true,
   fullEnrichCompanyType: true,
   fullEnrichIndustry: true,
+  fullEnrichRevenueRange: true,
   fullEnrichSpecialties: true,
   fullEnrichLogo: { primaryLinkLabel: true, primaryLinkUrl: true },
   fullEnrichOfficeLocations: true,

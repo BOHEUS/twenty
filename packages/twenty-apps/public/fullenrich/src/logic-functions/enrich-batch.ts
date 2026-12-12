@@ -21,7 +21,7 @@ const handler = async (payload: {
   const result = await enrichPeople({ people });
 
   console.log(
-    `Enrichment batch of ${recordIds.length} record(s): ${result.submitted} sent to FullEnrich, ${result.skipped} skipped.`,
+    `Enrichment batch of ${recordIds.length} record(s): ${result.submitted} sent to FullEnrich, ${result.reverseEmailLookups} looked up by email, ${result.skipped} skipped.`,
   );
 
   return result;

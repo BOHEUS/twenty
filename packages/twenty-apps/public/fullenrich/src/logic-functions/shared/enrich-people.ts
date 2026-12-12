@@ -1,11 +1,17 @@
 import { isNonEmptyString } from '@sniptt/guards';
 import { RetryableLogicFunctionError } from 'twenty-sdk/logic-function';
 
-import { FULLENRICH_MAX_CONTACTS_PER_REQUEST } from 'src/constants/fullenrich-api';
+import {
+  FULLENRICH_BULK_ENRICH_URL,
+  FULLENRICH_MAX_CONTACTS_PER_REQUEST,
+  FULLENRICH_REVERSE_EMAIL_BULK_URL,
+} from 'src/constants/fullenrich-api';
 import { fetchTwentyCompanies } from 'src/logic-functions/data/fetch-records.util';
 import {
   buildEnrichmentRequest,
   buildEnrichmentRequestContact,
+  buildReverseEmailEntry,
+  buildReverseEmailRequest,
 } from 'src/logic-functions/shared/build-enrichment-request';
 import { buildWebhookUrl } from 'src/logic-functions/shared/build-webhook-url';
 import {
@@ -15,14 +21,22 @@ import {
 } from 'src/logic-functions/shared/get-application-variables';
 import { hasAllRequestedData } from 'src/logic-functions/shared/has-all-requested-data';
 import { sendRequestToFullEnrich } from 'src/logic-functions/shared/send-request-to-fullenrich';
-import { type FullEnrichRequestContact } from 'src/logic-functions/types/fullenrich.types';
-import { type TwentyCompany, type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import {
+  type FullEnrichRequestContact,
+  type FullEnrichReverseEmailRequest,
+} from 'src/logic-functions/types/fullenrich.types';
+import {
+  type TwentyCompany,
+  type TwentyPerson,
+} from 'src/logic-functions/types/twenty.types';
 import { isDefined } from 'src/logic-functions/utils/is-defined';
 
 export type EnrichPeopleResult = {
   submitted: number;
+  reverseEmailLookups: number;
   skipped: number;
   enrichmentId?: string;
+  reverseEmailEnrichmentId?: string;
 };
 
 // A rate limit or an outage is worth another delivery; a rejected request is
@@ -51,7 +65,7 @@ export const enrichPeople = async ({
   people: TwentyPerson[];
 }): Promise<EnrichPeopleResult> => {
   if (people.length === 0) {
-    return { submitted: 0, skipped: 0 };
+    return { submitted: 0, reverseEmailLookups: 0, skipped: 0 };
   }
 
   const apiKeyResult = getFullEnrichApiKey();
@@ -68,6 +82,7 @@ export const enrichPeople = async ({
   const selectedConstraints = getSelectedRequestConstraints();
   const companiesById = await fetchCompaniesByPersonCompanyId(people);
   const contacts: FullEnrichRequestContact[] = [];
+  const reverseEmailEntries: FullEnrichReverseEmailRequest['data'] = [];
   let skipped = 0;
 
   for (const person of people) {
@@ -85,20 +100,23 @@ export const enrichPeople = async ({
       company,
       enrichFields,
     });
+    const reverseEmailEntry = buildReverseEmailEntry(person);
 
-    if (!isDefined(contact)) {
+    if (!isDefined(contact) && !isDefined(reverseEmailEntry)) {
       console.warn(
-        `Person ${person.id} has neither a LinkedIn URL nor a full name with a company, so FullEnrich cannot match it.`,
+        `Person ${person.id} has no LinkedIn URL, no full name with a company and no email, so FullEnrich cannot match it.`,
       );
       skipped += 1;
       continue;
     }
 
-    contacts.push(contact);
-  }
+    if (isDefined(contact)) {
+      contacts.push(contact);
+    }
 
-  if (contacts.length === 0) {
-    return { submitted: 0, skipped };
+    if (isDefined(reverseEmailEntry)) {
+      reverseEmailEntries.push(reverseEmailEntry);
+    }
   }
 
   if (contacts.length > FULLENRICH_MAX_CONTACTS_PER_REQUEST) {
@@ -107,25 +125,51 @@ export const enrichPeople = async ({
     );
   }
 
-  const sendResult = await sendRequestToFullEnrich({
-    request: buildEnrichmentRequest({
-      contacts,
-      webhookUrl: webhookUrlResult.webhookUrl,
-    }),
-    apiKey: apiKeyResult.apiKey,
-  });
+  const send = async ({ url, request }: { url: string; request: object }) => {
+    const sendResult = await sendRequestToFullEnrich({
+      url,
+      request,
+      apiKey: apiKeyResult.apiKey,
+    });
 
-  if (!sendResult.success) {
-    if (isTransientFailure(sendResult.status)) {
-      throw new RetryableLogicFunctionError(sendResult.error);
+    if (!sendResult.success) {
+      if (isTransientFailure(sendResult.status)) {
+        throw new RetryableLogicFunctionError(sendResult.error);
+      }
+
+      throw new Error(sendResult.error);
     }
 
-    throw new Error(sendResult.error);
-  }
+    return sendResult.enrichmentId;
+  };
+
+  const enrichmentId =
+    contacts.length > 0
+      ? await send({
+          url: FULLENRICH_BULK_ENRICH_URL,
+          request: buildEnrichmentRequest({
+            contacts,
+            webhookUrl: webhookUrlResult.webhookUrl,
+          }),
+        })
+      : undefined;
+
+  const reverseEmailEnrichmentId =
+    reverseEmailEntries.length > 0
+      ? await send({
+          url: FULLENRICH_REVERSE_EMAIL_BULK_URL,
+          request: buildReverseEmailRequest({
+            entries: reverseEmailEntries,
+            webhookUrl: webhookUrlResult.webhookUrl,
+          }),
+        })
+      : undefined;
 
   return {
     submitted: contacts.length,
+    reverseEmailLookups: reverseEmailEntries.length,
     skipped,
-    enrichmentId: sendResult.enrichmentId,
+    enrichmentId,
+    reverseEmailEnrichmentId,
   };
 };

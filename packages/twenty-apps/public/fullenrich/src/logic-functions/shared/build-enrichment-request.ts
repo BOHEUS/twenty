@@ -6,8 +6,19 @@ import {
   type FullEnrichCustomProperties,
   type FullEnrichRequest,
   type FullEnrichRequestContact,
+  type FullEnrichReverseEmailRequest,
 } from 'src/logic-functions/types/fullenrich.types';
-import { type TwentyCompany, type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import {
+  type TwentyCompany,
+  type TwentyPerson,
+} from 'src/logic-functions/types/twenty.types';
+
+const buildCustomProperties = (
+  person: TwentyPerson,
+): FullEnrichCustomProperties => ({
+  personId: person.id,
+  ...(isNonEmptyString(person.companyId) && { companyId: person.companyId }),
+});
 
 // Only linkedin_url makes FullEnrich return the `profile` block, so a contact
 // matched on name alone comes back with contact details and nothing else
@@ -43,10 +54,7 @@ export const buildEnrichmentRequestContact = ({
     ...(isNonEmptyString(domain) && { domain }),
     ...(isNonEmptyString(companyName) && { company_name: companyName }),
     enrich_fields: enrichFields,
-    custom: {
-      personId: person.id,
-      ...(isNonEmptyString(person.companyId) && { companyId: person.companyId }),
-    } satisfies FullEnrichCustomProperties,
+    custom: buildCustomProperties(person),
   };
 };
 
@@ -65,6 +73,35 @@ const buildRequestName = (contacts: FullEnrichRequestContact[]): string => {
     ? fullName
     : (contact?.linkedin_url ?? '1 contact');
 };
+
+// contact enrichment only returns a profile for a LinkedIn URL, so a person
+// without one but with an email gets their profile from reverse email lookup
+export const buildReverseEmailEntry = (
+  person: TwentyPerson,
+): FullEnrichReverseEmailRequest['data'][number] | undefined => {
+  const email = person.emails?.primaryEmail?.trim();
+
+  if (
+    isNonEmptyString(person.linkedinLink?.primaryLinkUrl?.trim()) ||
+    !isNonEmptyString(email)
+  ) {
+    return undefined;
+  }
+
+  return { email, custom: buildCustomProperties(person) };
+};
+
+export const buildReverseEmailRequest = ({
+  entries,
+  webhookUrl,
+}: {
+  entries: FullEnrichReverseEmailRequest['data'];
+  webhookUrl: string;
+}): FullEnrichReverseEmailRequest => ({
+  name: `Twenty reverse email lookup - ${entries.length > 1 ? `${entries.length} emails` : entries[0]?.email}`,
+  webhook_url: webhookUrl,
+  data: entries,
+});
 
 export const buildEnrichmentRequest = ({
   contacts,

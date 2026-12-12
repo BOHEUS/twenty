@@ -93,7 +93,7 @@ export type FullEnrichPhone = {
   connect_rate?: 'HIGHEST' | 'HIGH' | 'MEDIUM';
 };
 
-// Only returned when linkedin_url was part of the request
+// Returned when linkedin_url was part of the request, and by reverse email
 export type FullEnrichProfile = {
   id?: string;
   full_name?: string;
@@ -176,6 +176,27 @@ export type FullEnrichCompany = {
     main_industry?: string;
   };
   logo_url?: string;
+  revenue?: {
+    range?: string;
+    confidence?: 'HIGH' | 'MEDIUM' | 'LOW';
+  };
+};
+
+export type FullEnrichCompanyLookupRequest = {
+  domain?: string;
+  professional_network_url?: string;
+};
+
+export type FullEnrichCompanyLookupResponse = {
+  companies?: FullEnrichCompany[];
+  metadata?: { credits?: number };
+};
+
+// reverse email returns a profile but no contact_info
+export type FullEnrichReverseEmailRequest = {
+  name: string;
+  webhook_url: string;
+  data: { email: string; custom?: FullEnrichCustomProperties }[];
 };
 
 export type FullEnrichCompanyAddress = {

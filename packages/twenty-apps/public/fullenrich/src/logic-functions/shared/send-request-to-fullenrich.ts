@@ -1,21 +1,20 @@
-import { FULLENRICH_BULK_ENRICH_URL } from 'src/constants/fullenrich-api';
-import { type FullEnrichRequest } from 'src/logic-functions/types/fullenrich.types';
-
 type SendResult =
   | { success: true; enrichmentId: string | undefined }
   | { success: false; status?: number; error: string };
 
 export const sendRequestToFullEnrich = async ({
+  url,
   request,
   apiKey,
 }: {
-  request: FullEnrichRequest;
+  url: string;
+  request: object;
   apiKey: string;
 }): Promise<SendResult> => {
   let response: Response;
 
   try {
-    response = await fetch(FULLENRICH_BULK_ENRICH_URL, {
+    response = await fetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,

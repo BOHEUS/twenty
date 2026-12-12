@@ -73,6 +73,7 @@ export type TwentyCompany = {
   fullEnrichHeadcountRange: HeadcountRange | null;
   fullEnrichCompanyType: CompanyType | null;
   fullEnrichIndustry: string | null;
+  fullEnrichRevenueRange: string | null;
   fullEnrichSpecialties: string[] | null;
   fullEnrichLogo: TwentyLinks | null;
   fullEnrichOfficeLocations: FullEnrichOfficeAddress[] | null;
