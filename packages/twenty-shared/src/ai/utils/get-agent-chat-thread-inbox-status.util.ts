@@ -1,6 +1,7 @@
 import { type AgentChatInboxState } from '@/ai/types/AgentChatInboxState';
 import { type AgentChatThreadInboxStatus } from '@/ai/types/AgentChatThreadInboxStatus';
 import { isAgentChatMentionUnresolved } from '@/ai/utils/is-agent-chat-mention-unresolved.util';
+import { isInboxThreadUnread } from '@/ai/utils/is-inbox-thread-unread.util';
 import { isDefined } from '@/utils/validation/isDefined';
 
 const isAfter = (date: string, dateToCompare: string): boolean =>
@@ -14,7 +15,7 @@ const isAfter = (date: string, dateToCompare: string): boolean =>
 // under done whatever happens in it. A chat the member can open but does not
 // follow stays out of their inbox until they take part in it or file it, and
 // only has unread messages once they have opened it.
-// Keep in sync with computeAgentChatThreadPresetFilterGqlFilter, which loads the tabs from the server.
+// Keep in sync with turnViewPresetFilterIntoRecordGqlOperationFilter, which loads the tabs from the server.
 export const getAgentChatThreadInboxStatus = ({
   lastActivityAt,
   participant,
@@ -23,10 +24,11 @@ export const getAgentChatThreadInboxStatus = ({
   participant: AgentChatInboxState | undefined;
 }): Omit<AgentChatThreadInboxStatus, 'isAssignedToMe' | 'isChannelCopy'> => {
   const isUnread =
-    isDefined(lastActivityAt) &&
     isDefined(participant) &&
-    (!isDefined(participant.lastReadAt) ||
-      isAfter(lastActivityAt, participant.lastReadAt));
+    isInboxThreadUnread({
+      lastActivityAt: lastActivityAt ?? null,
+      participant,
+    });
   const isSubscribed = participant?.isSubscribed ?? false;
   const isMentioned = isAgentChatMentionUnresolved({
     lastMentionedAt: participant?.lastMentionedAt,
