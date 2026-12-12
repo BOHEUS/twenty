@@ -125,6 +125,21 @@ describe('enrichPeople', () => {
     expect(results[2]).toEqual({ outcome: 'not_found' });
   });
 
+  it('asks Dropcontact to call the webhook back when the functions URL is set', async () => {
+    vi.stubEnv('TWENTY_FUNCTIONS_URL', 'https://acme.twenty.com/');
+    const calls = stubDropcontact(({ method }) =>
+      method === 'POST'
+        ? jsonResponse(200, { success: true, request_id: 'request-1' })
+        : readyResponse([]),
+    );
+
+    await enrichPeople([buildParams('p1')], { deadline: FAR_DEADLINE() });
+
+    expect(calls[0].body?.custom_callback_url).toBe(
+      'https://acme.twenty.com/s/dropcontact/webhook',
+    );
+  });
+
   it('bills one credit per contact returned with a qualified email', async () => {
     stubDropcontact(({ method }) =>
       method === 'POST'

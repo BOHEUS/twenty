@@ -1,5 +1,6 @@
 import { isNonEmptyString } from '@sniptt/guards';
 
+import { buildWebhookUrl } from 'src/logic-functions/utils/build-webhook-url';
 import { callDropcontact } from 'src/logic-functions/utils/call-dropcontact';
 import { readFrenchRegistrySetting } from 'src/logic-functions/utils/read-french-registry-setting';
 import { type DropcontactContactInput } from 'src/types/dropcontact-contact-input';
@@ -11,6 +12,7 @@ type SubmitDropcontactBatchResult =
 export const submitDropcontactBatch = async (
   contacts: DropcontactContactInput[],
 ): Promise<SubmitDropcontactBatchResult> => {
+  const webhookUrl = buildWebhookUrl();
   const response = await callDropcontact({
     method: 'POST',
     path: '/enrich/all',
@@ -18,6 +20,7 @@ export const submitDropcontactBatch = async (
       data: contacts,
       siren: readFrenchRegistrySetting(),
       language: 'en',
+      ...(isNonEmptyString(webhookUrl) && { custom_callback_url: webhookUrl }),
     },
   });
 

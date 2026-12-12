@@ -14,7 +14,7 @@ Dropcontact needs an email, a LinkedIn URL, or a first and last name together wi
 
 ## Processing time
 
-Dropcontact processes contacts in batches of up to 250 and can take a few minutes. A run waits about three and a half minutes for results. Contacts still being processed by then are marked **Pending**; run the enrichment again later to collect them. The batch is not resubmitted, so it isn't paid for twice.
+Dropcontact processes contacts in batches of up to 250 and can take a few minutes. A run waits about three and a half minutes for results. Contacts still being processed by then are marked **Pending**. Each batch is sent with a callback URL, so when Dropcontact finishes it the app collects the results onto the pending people on its own. The callback carries no signature, so it only triggers a fetch of the batch with your API key, and only people still pending on that batch are updated. Running the enrichment again also collects a pending batch, without resubmitting it, so it isn't paid for twice.
 
 ## Billing
 

@@ -17,6 +17,13 @@ export const DROPCONTACT_LOGIC_FUNCTION_CONSTANTS = {
     universalIdentifier: '1a703091-309a-4bde-a7d7-b82501170d97',
     path: '/dropcontact/enrich-person',
   },
+  onWebhook: {
+    universalIdentifier: 'eb90be6d-84ca-40d3-9f0e-35862769c007',
+    path: '/dropcontact/webhook',
+  },
+  collectBatch: {
+    universalIdentifier: '5a3b6873-2459-449d-a9c3-8148aa7c3842',
+  },
 } as const;
 
 export const DROPCONTACT_FIELD_UNIVERSAL_IDENTIFIERS = {
