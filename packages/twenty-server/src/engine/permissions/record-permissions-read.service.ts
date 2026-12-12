@@ -14,8 +14,7 @@ import {
 
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
-import { isSystemAuthContext } from 'src/engine/core-modules/auth/guards/is-system-auth-context.guard';
-import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { type PermissionsAuthContext } from 'src/engine/permissions/principal/types/permissions-auth-context.type';
 import { assertUpdatedColumnsAreEditableOrThrow } from 'src/engine/permissions/internal/field-access/utils/assert-updated-columns-are-editable-or-throw.util';
 import { isMainRoleRestrictedByRlsRule } from 'src/engine/permissions/internal/rls/utils/is-main-role-restricted-by-rls-rule.util';
 import { validateOperationIsPermittedOrThrow } from 'src/engine/permissions/internal/role/utils/validate-operation-is-permitted-or-throw.util';
@@ -39,6 +38,7 @@ import {
   type ObjectOperationQuestion,
   type ObjectQuestion,
 } from 'src/engine/permissions/types/record-permissions-question.type';
+import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
 import { type SQLCondition } from 'src/engine/permissions/types/sql-condition.type';
 import { type PermissionsPrincipalsWithRolesContext } from 'src/engine/permissions/principal/types/permissions-principals-with-roles-context.type';
 import { buildRolePermissionsPrincipals } from 'src/engine/permissions/internal/principal/utils/build-role-permissions-principals.util';
@@ -51,7 +51,6 @@ import { type RecordPermissionTransactionScope } from 'src/engine/permissions/ty
 import { isObjectOperationDisabledToPrincipals } from 'src/engine/permissions/internal/role/utils/is-object-operation-disabled-to-principals.util';
 import { canRelatedRecordPathExtendAccessToObject } from 'src/engine/permissions/internal/related-record-path/utils/can-related-record-path-extend-access-to-object.util';
 import { areRecordIdsReadableByPrincipals } from 'src/engine/permissions/internal/role/utils/are-record-ids-readable-by-principals.util';
-import { isRelatedRecordPathsEnabled } from 'src/engine/permissions/internal/related-record-path/utils/is-related-record-paths-enabled.util';
 import { canRelatedRecordPathExtendAccess } from 'src/engine/permissions/internal/related-record-path/utils/can-related-record-path-extend-access.util';
 import { type RelatedRecordPathUnreadableNestedField } from 'src/engine/permissions/internal/related-record-path/utils/find-related-record-path-unreadable-nested-fields.util';
 import { buildRecordShareOrPrivateRecordAccessSQLCondition } from 'src/engine/permissions/internal/combine/utils/build-record-share-or-private-record-access-sql-condition.util';
@@ -113,7 +112,7 @@ export class RecordPermissionsReadService {
     recordIds,
     transactionScope,
   }: {
-    authContext: WorkspaceAuthContext;
+    authContext: PermissionsAuthContext;
     objectNameSingular: string;
     recordIds: string[];
     transactionScope?: RecordPermissionTransactionScope;
@@ -289,12 +288,7 @@ export class RecordPermissionsReadService {
       operationType: 'read',
     });
 
-    if (
-      !isDefined(readRequest) ||
-      (!isObjectOperationDisabledToPrincipals(readRequest) &&
-        isObjectOperationDeniedToPrincipals(readRequest) &&
-        !isRelatedRecordPathsEnabled(readRequest.metadataMaps))
-    ) {
+    if (!isDefined(readRequest)) {
       return new Set();
     }
 
@@ -342,7 +336,8 @@ export class RecordPermissionsReadService {
       objectMetadataId,
       operationType,
     });
-    const { flatObjectMetadata, metadataMaps } = request;
+    const { flatObjectMetadata, metadataMaps, computedRecordPermissions } =
+      request;
 
     if (isObjectOperationDisabledToPrincipals(request)) {
       throw new PermissionsException(
@@ -361,10 +356,7 @@ export class RecordPermissionsReadService {
     validateOperationIsPermittedOrThrow({
       entityName: flatObjectMetadata.nameSingular,
       operationType,
-      recordsPermissions:
-        await this.permissionsMetadataMapsService.loadRecordsPermissionsForPrincipals(
-          { principals },
-        ),
+      recordsPermissions: computedRecordPermissions,
       flatObjectMetadataMaps: metadataMaps.flatObjectMetadataMaps,
       flatFieldMetadataMaps: metadataMaps.flatFieldMetadataMaps,
       objectIdByNameSingular: {
@@ -486,6 +478,8 @@ export class RecordPermissionsReadService {
 
     return this.accessGroupReadService.findPrincipalsAccessGroupCompactIds({
       principals: objectAccessRequest.principals,
+      rlsWorkspaceMemberPredicates:
+        objectAccessRequest.metadataMaps.rlsWorkspaceMemberPredicates,
       objectMetadataId: objectAccessRequest.flatObjectMetadata.id,
       operationType: 'read',
     });
@@ -547,7 +541,7 @@ export class RecordPermissionsReadService {
     records: ObjectRecord[];
     transactionScope: RecordPermissionTransactionScope;
   }): Promise<void> {
-    const { flatObjectMetadata, metadataMaps } =
+    const { flatObjectMetadata, metadataMaps, computedRecordPermissions } =
       await this.findObjectAccessRequestOrThrow({
         principals,
         objectMetadataId,
@@ -557,6 +551,7 @@ export class RecordPermissionsReadService {
     await this.assertRelationTargetRecordsReadableOrThrow({
       principals,
       metadataMaps,
+      computedRecordPermissions,
       flatObjectMetadata,
       writtenColumns: records,
       transactionScope,
@@ -567,6 +562,7 @@ export class RecordPermissionsReadService {
       objectMetadata: flatObjectMetadata,
       principals,
       metadataMaps,
+      computedRecordPermissions,
       findRelationJoinValues: this.buildFindRelationJoinValues({
         workspaceId: principals.workspaceId,
         transactionScope,
@@ -590,7 +586,7 @@ export class RecordPermissionsReadService {
     formatRecords: (rawRecords: ObjectRecord[]) => ObjectRecord[];
     transactionScope: RecordPermissionTransactionScope;
   }): Promise<void> {
-    const { flatObjectMetadata, metadataMaps } =
+    const { flatObjectMetadata, metadataMaps, computedRecordPermissions } =
       await this.findObjectAccessRequestOrThrow({
         principals,
         objectMetadataId,
@@ -600,6 +596,7 @@ export class RecordPermissionsReadService {
     await this.assertRelationTargetRecordsReadableOrThrow({
       principals,
       metadataMaps,
+      computedRecordPermissions,
       flatObjectMetadata,
       writtenColumns: updates.map(({ rawRecordBefore, setColumns }) =>
         Object.fromEntries(
@@ -624,6 +621,7 @@ export class RecordPermissionsReadService {
     await assertUpdatedColumnsAreEditableOrThrow({
       principals,
       metadataMaps,
+      computedRecordPermissions,
       flatObjectMetadata,
       updates,
       formatRecords,
@@ -646,6 +644,7 @@ export class RecordPermissionsReadService {
       findAccessibleRecordIds({
         principals,
         metadataMaps,
+        computedRecordPermissions,
         flatObjectMetadata,
         operationType: 'update',
         records: formatRecords(rawRecords).filter(
@@ -683,12 +682,16 @@ export class RecordPermissionsReadService {
   private async assertRelationTargetRecordsReadableOrThrow({
     principals,
     metadataMaps,
+    computedRecordPermissions,
     flatObjectMetadata,
     writtenColumns,
     transactionScope,
   }: Pick<
     PermissionsObjectAccessRequest,
-    'principals' | 'metadataMaps' | 'flatObjectMetadata'
+    | 'principals'
+    | 'metadataMaps'
+    | 'computedRecordPermissions'
+    | 'flatObjectMetadata'
   > & {
     writtenColumns: Record<string, unknown>[];
     transactionScope: RecordPermissionTransactionScope;
@@ -714,6 +717,7 @@ export class RecordPermissionsReadService {
         this.buildSelectableRecordsSQLCondition({
           principals,
           metadataMaps,
+          computedRecordPermissions,
           flatObjectMetadata: relationTargetFlatObjectMetadata,
           operationType: 'read',
         }) === true
@@ -772,6 +776,7 @@ export class RecordPermissionsReadService {
     const sqlCondition = this.buildSelectableRecordsSQLCondition({
       principals: request.principals,
       metadataMaps: request.metadataMaps,
+      computedRecordPermissions: request.computedRecordPermissions,
       flatObjectMetadata: request.flatObjectMetadata,
       operationType: request.operationType,
       hypotheticalRecordShareAccessLevel,
@@ -799,14 +804,14 @@ export class RecordPermissionsReadService {
     operationTypes,
     transactionScope,
   }: {
-    authContext: WorkspaceAuthContext;
+    authContext: PermissionsAuthContext;
     objectNameSingular: string;
     recordIds: string[];
     operationTypes: ObjectRecordsOperationType[];
     transactionScope?: RecordPermissionTransactionScope;
   }): Promise<Map<ObjectRecordsOperationType, Set<string>>> {
     const workspaceId = authContext.workspace.id;
-    const isSystem = isSystemAuthContext(authContext);
+    const isSystem = authContext.type === 'system';
     const principals = isSystem
       ? undefined
       : await this.principalPermissionsReadService.resolvePermissionsPrincipals(
@@ -824,6 +829,11 @@ export class RecordPermissionsReadService {
           principals,
         })
       : await this.permissionsMetadataMapsService.load({ workspaceId });
+    const computedRecordPermissions = isDefined(principals)
+      ? await this.permissionsMetadataMapsService.loadRecordsPermissionsForPrincipals(
+          { principals },
+        )
+      : undefined;
     const flatObjectMetadata = Object.values(
       metadataMaps.flatObjectMetadataMaps.byUniversalIdentifier,
     )
@@ -835,10 +845,11 @@ export class RecordPermissionsReadService {
     }
 
     const sqlConditions = operationTypes.map((operationType) =>
-      isDefined(principals)
+      isDefined(principals) && isDefined(computedRecordPermissions)
         ? this.buildSelectableRecordsSQLCondition({
             principals,
             metadataMaps,
+            computedRecordPermissions,
             flatObjectMetadata,
             operationType,
           })
@@ -866,6 +877,7 @@ export class RecordPermissionsReadService {
   private buildSelectableRecordsSQLCondition({
     principals,
     metadataMaps,
+    computedRecordPermissions,
     flatObjectMetadata,
     operationType,
     tableAlias = flatObjectMetadata.nameSingular,
@@ -874,13 +886,11 @@ export class RecordPermissionsReadService {
     tableAlias?: string;
     hypotheticalRecordShareAccessLevel?: RecordShareAccessLevel;
   }): SQLCondition | boolean {
-    if (
-      operationType === 'create' ||
-      !isRelatedRecordPathsEnabled(metadataMaps)
-    ) {
+    if (operationType === 'create') {
       return this.buildEntrySQLCondition({
         principals,
         metadataMaps,
+        computedRecordPermissions,
         flatObjectMetadata,
         operationType,
         tableAlias,
@@ -891,6 +901,7 @@ export class RecordPermissionsReadService {
     return this.buildRelatedRecordPathJoinSQLCondition({
       principals,
       metadataMaps,
+      computedRecordPermissions,
       flatObjectMetadata,
       operationType,
       tableAlias,
@@ -910,6 +921,7 @@ export class RecordPermissionsReadService {
   private buildRelatedRecordPathJoinSQLCondition({
     principals,
     metadataMaps,
+    computedRecordPermissions,
     flatObjectMetadata,
     operationType,
     tableAlias,
@@ -925,12 +937,19 @@ export class RecordPermissionsReadService {
       flatObjectMetadata,
       tableAlias,
       metadataMaps,
+      computedRecordPermissions,
+      computeRecordPermissions: (narrowedMetadataMaps) =>
+        getPermissionsPrincipalsRecordsPermissions({
+          principals,
+          metadataMaps: narrowedMetadataMaps,
+        }),
       buildEntrySQLCondition,
       isUncorrelated,
       canRelatedRecordPathExtendAccessToObject: (reachedFlatObjectMetadata) =>
         canRelatedRecordPathExtendAccessToObject({
           principals,
           metadataMaps,
+          computedRecordPermissions,
           flatObjectMetadata: reachedFlatObjectMetadata,
           operationType,
         }),
@@ -964,6 +983,7 @@ export class RecordPermissionsReadService {
   private buildEntrySQLCondition({
     principals,
     metadataMaps,
+    computedRecordPermissions,
     flatObjectMetadata,
     operationType,
     tableAlias,
@@ -971,6 +991,7 @@ export class RecordPermissionsReadService {
   }: {
     principals: PermissionsPrincipalsWithRolesContext;
     metadataMaps: PermissionsMetadataMaps;
+    computedRecordPermissions: RoleRecordsPermissions;
     flatObjectMetadata: FlatObjectMetadata;
     operationType: ObjectRecordsOperationType;
     tableAlias: string;
@@ -980,6 +1001,7 @@ export class RecordPermissionsReadService {
       !areRecordIdsReadableByPrincipals({
         principals,
         metadataMaps,
+        computedRecordPermissions,
         flatObjectMetadata,
         operationType,
       })
@@ -990,6 +1012,7 @@ export class RecordPermissionsReadService {
     return buildAccessSQLCondition({
       principals,
       metadataMaps,
+      computedRecordPermissions,
       flatObjectMetadata,
       operationType,
       tableAlias,
@@ -1024,7 +1047,16 @@ export class RecordPermissionsReadService {
       return undefined;
     }
 
-    return { principals, metadataMaps, flatObjectMetadata, operationType };
+    return {
+      principals,
+      metadataMaps,
+      computedRecordPermissions:
+        await this.permissionsMetadataMapsService.loadRecordsPermissionsForPrincipals(
+          { principals },
+        ),
+      flatObjectMetadata,
+      operationType,
+    };
   }
 
   private async findObjectAccessRequestOrThrow(

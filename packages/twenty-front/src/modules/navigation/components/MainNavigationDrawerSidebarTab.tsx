@@ -1,27 +1,26 @@
 import { styled } from '@linaria/react';
-import { useLingui } from '@lingui/react/macro';
-import { type MouseEvent } from 'react';
-import { Dropdown } from 'twenty-ui/components/navigation';
-import { isDefined } from 'twenty-shared/utils';
-import { useIcons } from 'twenty-ui/icon/provider';
+import { useContext } from 'react';
+import {
+  INBOX_ATTENTION_LEVEL,
+  type InboxAttentionLevel,
+} from 'twenty-shared/ai';
 
 import { isLayoutCustomizationModeEnabledState } from '@/layout-customization/states/isLayoutCustomizationModeEnabledState';
-import { NAVIGATION_MENU_TAB_ICON_DEFAULT } from '@/navigation-menu-item/common/constants/NavigationMenuTabIconDefault';
-import { navigationMenuItemIdToRenameState } from '@/navigation-menu-item/common/states/navigationMenuItemIdToRenameState';
+import { useGetNavigationMenuTabDisplay } from '@/navigation-menu-item/display/hooks/useGetNavigationMenuTabDisplay';
+import { selectedNavigationMenuItemIdInEditModeState } from '@/navigation-menu-item/common/states/selectedNavigationMenuItemIdInEditModeState';
 import { type NamedNavigationMenuItem } from '@/navigation-menu-item/common/types/NamedNavigationMenuItem';
-import { type InboxChatAttention } from '@/inbox/types/InboxChatAttention';
+import { useGetNavigationMenuTabLabel } from '@/navigation-menu-item/display/hooks/useGetNavigationMenuTabLabel';
 import { useGetNavigationMenuTabAttentionLabel } from '@/navigation-menu-item/display/hooks/useGetNavigationMenuTabAttentionLabel';
+import { NavigationMenuCustomizeSidebarMenuContent } from '@/navigation-menu-item/edit/components/NavigationMenuCustomizeSidebarMenuContent';
 import { NavigationMenuTabMenuContent } from '@/navigation-menu-item/edit/components/NavigationMenuTabMenuContent';
-import { NavigationMenuItemDropdownOpenEffect } from '@/navigation-menu-item/edit/effect-components/NavigationMenuItemDropdownOpenEffect';
 import { MainNavigationDrawerTab } from '@/navigation/components/MainNavigationDrawerTab';
+import { MainNavigationDrawerTabMenu } from '@/navigation/components/MainNavigationDrawerTabMenu';
 import { StyledNavigationDrawerAttentionDot } from '@/navigation/components/StyledNavigationDrawerAttentionDot';
+import { useCanCustomizeSidebar } from '@/navigation/hooks/useCanCustomizeSidebar';
 import { useSwitchNavigationDrawerTab } from '@/navigation/hooks/useSwitchNavigationDrawerTab';
-import { DropdownContent } from '@/ui/layout/dropdown/components/DropdownContent';
-import { DropdownRoot } from '@/ui/layout/dropdown/components/DropdownRoot';
-import { GenericDropdownContentWidth } from '@/ui/layout/dropdown/constants/GenericDropdownContentWidth';
-import { useOpenDropdown } from '@/ui/layout/dropdown/hooks/useOpenDropdown';
 import { useAtomState } from '@/ui/utilities/state/jotai/hooks/useAtomState';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
+import { DragDropItemSortableHandleRefContext } from '@/ui/utilities/drag-and-drop/context/DragDropItemSortableHandleRefContext';
 
 const StyledAnchor = styled.span`
   display: flex;
@@ -33,7 +32,8 @@ type MainNavigationDrawerSidebarTabProps = {
   isActive: boolean;
   isExpanded: boolean;
   shouldShowTooltip: boolean;
-  attention: InboxChatAttention | null;
+  isLabelHidden: boolean;
+  attentionLevel: InboxAttentionLevel;
 };
 
 export const MainNavigationDrawerSidebarTab = ({
@@ -41,53 +41,75 @@ export const MainNavigationDrawerSidebarTab = ({
   isActive,
   isExpanded,
   shouldShowTooltip,
-  attention,
+  isLabelHidden,
+  attentionLevel,
 }: MainNavigationDrawerSidebarTabProps) => {
-  const { t } = useLingui();
-  const { getIcon } = useIcons();
+  const getNavigationMenuTabDisplay = useGetNavigationMenuTabDisplay();
   const getNavigationMenuTabAttentionLabel =
     useGetNavigationMenuTabAttentionLabel();
+  const getNavigationMenuTabLabel = useGetNavigationMenuTabLabel();
+  const tabLabel = getNavigationMenuTabLabel(tab);
   const isLayoutCustomizationModeEnabled = useAtomStateValue(
     isLayoutCustomizationModeEnabledState,
   );
-  const [navigationMenuItemIdToRename, setNavigationMenuItemIdToRename] =
-    useAtomState(navigationMenuItemIdToRenameState);
+  const [
+    selectedNavigationMenuItemIdInEditMode,
+    setSelectedNavigationMenuItemIdInEditMode,
+  ] = useAtomState(selectedNavigationMenuItemIdInEditModeState);
+  const canCustomizeSidebar = useCanCustomizeSidebar();
   const { switchToNavigationMenuTab } = useSwitchNavigationDrawerTab();
-  const { openDropdown } = useOpenDropdown();
+  const sortableHandleRef = useContext(DragDropItemSortableHandleRefContext);
   const dropdownId = `navigation-menu-tab-menu-${tab.id}`;
+  const isTabMenuAvailable =
+    isLayoutCustomizationModeEnabled || canCustomizeSidebar;
 
-  const handleClick = () => {
-    if (isLayoutCustomizationModeEnabled && isActive) {
-      return;
-    }
-
+  const selectTab = () => {
+    setSelectedNavigationMenuItemIdInEditMode((selectedId) =>
+      selectedId === tab.id ? null : selectedId,
+    );
     switchToNavigationMenuTab(tab.id);
   };
 
-  const handleContextMenu = (event: MouseEvent<HTMLSpanElement>) => {
-    event.preventDefault();
-    handleClick();
-    openDropdown({ dropdownComponentInstanceIdFromProps: dropdownId });
+  const handleClick = () => {
+    if (isActive && isTabMenuAvailable) {
+      return;
+    }
+
+    selectTab();
+  };
+
+  const handleTabMenuOpenChange = (isOpen: boolean) => {
+    if (isOpen && isLayoutCustomizationModeEnabled) {
+      setSelectedNavigationMenuItemIdInEditMode(tab.id);
+    }
   };
 
   const tabButton = (
     <MainNavigationDrawerTab
-      Icon={getIcon(tab.icon ?? NAVIGATION_MENU_TAB_ICON_DEFAULT)}
-      label={tab.name}
+      ref={sortableHandleRef}
+      data-navigation-drawer-tab-key={tab.id}
+      Icon={getNavigationMenuTabDisplay(tab).Icon}
+      label={tabLabel}
       isActive={isActive}
       isExpanded={isExpanded}
       isDisabled={false}
-      tooltip={tab.name}
+      tooltip={tabLabel}
       shouldShowTooltip={shouldShowTooltip}
+      isLabelHidden={isLabelHidden}
       onClick={handleClick}
+      isSelectedInEditMode={
+        isLayoutCustomizationModeEnabled &&
+        isActive &&
+        selectedNavigationMenuItemIdInEditMode === tab.id
+      }
       ariaLabel={getNavigationMenuTabAttentionLabel({
-        tabName: tab.name,
-        attention,
+        tabName: tabLabel,
+        attentionLevel,
       })}
       iconAccessory={
-        isDefined(attention) && (
+        attentionLevel !== INBOX_ATTENTION_LEVEL.NONE && (
           <StyledNavigationDrawerAttentionDot
-            data-attention={attention}
+            data-attention-level={attentionLevel}
             aria-hidden="true"
           />
         )
@@ -95,34 +117,25 @@ export const MainNavigationDrawerSidebarTab = ({
     />
   );
 
-  if (!isLayoutCustomizationModeEnabled) {
+  if (!isTabMenuAvailable) {
     return <StyledAnchor>{tabButton}</StyledAnchor>;
   }
 
   return (
-    <DropdownRoot dropdownId={dropdownId} type="menu">
-      {navigationMenuItemIdToRename === tab.id && (
-        <NavigationMenuItemDropdownOpenEffect
-          dropdownId={dropdownId}
-          onOpen={() => setNavigationMenuItemIdToRename(null)}
-        />
-      )}
-      <Dropdown.Trigger
-        render={<StyledAnchor onContextMenu={handleContextMenu} />}
-        nativeButton={false}
-        disabled={!isActive}
-        tabIndex={-1}
-      >
-        {tabButton}
-      </Dropdown.Trigger>
-      <DropdownContent
-        side="bottom"
-        align="start"
-        width={GenericDropdownContentWidth.Large}
-        aria-label={t`Tab actions`}
-      >
+    <MainNavigationDrawerTabMenu
+      dropdownId={dropdownId}
+      tabId={tab.id}
+      tabButton={tabButton}
+      isActive={isActive}
+      isTabButtonTrigger={isActive}
+      onSelect={selectTab}
+      onOpenChange={handleTabMenuOpenChange}
+    >
+      {isLayoutCustomizationModeEnabled ? (
         <NavigationMenuTabMenuContent tab={tab} />
-      </DropdownContent>
-    </DropdownRoot>
+      ) : (
+        <NavigationMenuCustomizeSidebarMenuContent tabId={tab.id} />
+      )}
+    </MainNavigationDrawerTabMenu>
   );
 };

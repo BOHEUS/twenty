@@ -10,10 +10,12 @@ import { AiChatChannelIcon } from '@/ai-chat/threads/components/AiChatChannelIco
 import { NavigationDrawerInboxChannelActionsDropdown } from '@/inbox/components/NavigationDrawerInboxChannelActionsDropdown';
 import { NavigationDrawerInboxChannelNavigation } from '@/inbox/components/NavigationDrawerInboxChannelNavigation';
 import { useAiChatChannelIcon } from '@/ai-chat/threads/hooks/useAiChatChannelIcon';
+import { getAiChatChannelColor } from '@/ai-chat/threads/utils/getAiChatChannelColor';
 import { useDeleteInboxChannel } from '@/inbox/hooks/useDeleteInboxChannel';
 import { useIsInboxShowingDirectMessage } from '@/inbox/hooks/useIsInboxShowingDirectMessage';
 import { useUpdateInboxChannel } from '@/inbox/hooks/useUpdateInboxChannel';
 import { inboxSelectedChannelViewSelector } from '@/inbox/states/selectors/inboxSelectedChannelViewSelector';
+import { type InboxAttentionCount } from '@/inbox/types/InboxAttentionCount';
 import { type InboxChannelSummary } from '@/inbox/types/InboxChannelSummary';
 import { IconPicker } from '@/ui/input/components/IconPicker';
 import { ConfirmationDialog } from '@/ui/layout/dialog/components/ConfirmationDialog';
@@ -37,17 +39,17 @@ const stopPropagation = (event: MouseEvent) => event.stopPropagation();
 type NavigationDrawerInboxChannelItemProps = {
   channel: AiChatChannel;
   summary: InboxChannelSummary | undefined;
+  attention: InboxAttentionCount | undefined;
   destinationChannels: AiChatChannel[];
   canManage: boolean;
-  isExpandable?: boolean;
 };
 
 export const NavigationDrawerInboxChannelItem = ({
   channel,
   summary,
+  attention,
   destinationChannels,
   canManage,
-  isExpandable = true,
 }: NavigationDrawerInboxChannelItemProps) => {
   const { t } = useLingui();
   const location = useLocation();
@@ -121,7 +123,7 @@ export const NavigationDrawerInboxChannelItem = ({
           })
         }
         iconColorPicker={{
-          selectedColor: parseThemeColor(channel.color),
+          selectedColor: parseThemeColor(getAiChatChannelColor(channel)),
           onColorChange: (color) =>
             void updateInboxChannel({
               channelId: channel.id,
@@ -144,6 +146,7 @@ export const NavigationDrawerInboxChannelItem = ({
       <NavigationDrawerInboxChannelNavigation
         channel={channel}
         summary={summary}
+        attention={attention}
         icon={icon}
         channelView={inboxSelectedChannelView}
         isActive={
@@ -151,15 +154,13 @@ export const NavigationDrawerInboxChannelItem = ({
           !isInboxShowingDirectMessage &&
           inboxSelectedChannelView?.channelId === channel.id
         }
-        isExpandable={isExpandable}
         isRightOptionsDropdownOpen={isDropdownOpen}
         rightOptions={
-          canManage || channel.isAccessible ? (
+          canManage ? (
             <NavigationDrawerInboxChannelActionsDropdown
               channel={channel}
               destinationChannels={destinationChannels}
               dropdownId={dropdownId}
-              canManage={canManage}
               onRename={() => setDraftName(channel.name)}
               onChangeAppearance={() =>
                 openDropdown({

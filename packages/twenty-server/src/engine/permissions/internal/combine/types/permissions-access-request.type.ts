@@ -16,6 +16,8 @@ import { type PrivateRecordState } from 'src/engine/permissions/internal/private
 import { type RecordShareGrant } from 'src/engine/permissions/internal/record-share/types/record-share-grant.type';
 import { type SQLCondition } from 'src/engine/permissions/types/sql-condition.type';
 import { type RoleRecordsPermissions } from 'src/engine/permissions/types/role-records-permissions.type';
+import { type TemporaryChannelWriteAccess } from 'src/engine/permissions/channel-visibility/types/temporary-channel-write-access.type';
+import { type RlsWorkspaceMemberPredicates } from 'src/engine/permissions/internal/rls/types/rls-workspace-member-predicates.type';
 
 export type PermissionsMetadataMaps = {
   flatFieldMetadataMaps: FlatEntityMaps<OrmFlatFieldMetadata>;
@@ -23,14 +25,18 @@ export type PermissionsMetadataMaps = {
   flatObjectMetadataMaps: FlatEntityMaps<FlatObjectMetadata>;
   featureFlagsMap: Partial<Record<FeatureFlagKey, boolean>>;
   rolesPermissions: Record<string, RoleRecordsPermissions>;
+  rlsWorkspaceMemberPredicates: RlsWorkspaceMemberPredicates;
   flatWorkspaceMemberMaps?: FlatWorkspaceMemberMaps;
   rlsWorkspaceMemberRelationValueMaps?: RlsWorkspaceMemberRelationValueMaps;
   flatRelatedRecordPathMaps?: FlatRelatedRecordPathMaps;
+  // TODO(@charlesBochet): remove after 2026-12-27. Temporary channel write access for admins and API keys, only to unblock customers who reported broken links, merges and deletes
+  temporaryChannelWriteAccess?: TemporaryChannelWriteAccess;
 };
 
 export type PermissionsRowAccessRequest = {
   principals: PermissionsPrincipalsWithRolesContext;
   metadataMaps: PermissionsMetadataMaps;
+  computedRecordPermissions: RoleRecordsPermissions;
   flatObjectMetadata: FlatObjectMetadata;
   operationType: ObjectRecordsOperationType;
   hypotheticalRecordShareAccessLevel?: RecordShareAccessLevel;
@@ -38,7 +44,11 @@ export type PermissionsRowAccessRequest = {
 
 export type PermissionsObjectAccessRequest = Pick<
   PermissionsRowAccessRequest,
-  'principals' | 'metadataMaps' | 'flatObjectMetadata' | 'operationType'
+  | 'principals'
+  | 'metadataMaps'
+  | 'computedRecordPermissions'
+  | 'flatObjectMetadata'
+  | 'operationType'
 >;
 
 export type RowAccessRecord = { id: string } & Record<string, unknown>;

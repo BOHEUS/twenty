@@ -1,7 +1,9 @@
 import { Dropdown, useDropdownPage } from 'twenty-ui/components/navigation';
+import { useHomeNavigationMenuTab } from '@/navigation-menu-item/display/hooks/useHomeNavigationMenuTab';
 import { FOLDER_ICON_DEFAULT } from '@/navigation-menu-item/common/constants/FolderIconDefault';
 import { DEFAULT_NAVIGATION_MENU_ITEM_COLOR_FOLDER } from '@/navigation-menu-item/common/constants/NavigationMenuItemDefaultColorFolder';
 import { useLingui } from '@lingui/react/macro';
+import { isDefined } from 'twenty-shared/utils';
 import { NavigationMenuItemType } from 'twenty-shared/types';
 import {
   IconChevronUp,
@@ -15,21 +17,25 @@ import {
 } from 'twenty-ui/icon';
 import { useIcons } from 'twenty-ui/icon/provider';
 import { ColoredIcon } from '@/ui/icon/components/ColoredIcon';
-import {
-  FeatureFlagKey,
-  type NavigationMenuItem,
-} from '~/generated-metadata/graphql';
+import { type NavigationMenuItem } from '~/generated-metadata/graphql';
 import { useNavigationMenuItemMoveRemove } from '@/navigation-menu-item/edit/hooks/useNavigationMenuItemMoveRemove';
 import { type NavigationMenuItemSection } from '@/navigation-menu-item/common/types/NavigationMenuItemSection';
 import { type NavigationMenuItemMoveDestination } from '@/navigation-menu-item/common/types/NavigationMenuItemMoveDestination';
 import { type NavigationMenuItemAddTarget } from '@/navigation-menu-item/edit/types/NavigationMenuItemAddTarget';
 import { getNavigationMenuItemContainerId } from '@/navigation-menu-item/common/utils/getNavigationMenuItemContainerId';
-import { getNavigationMenuItemMoveDestinations } from '@/navigation-menu-item/common/utils/getNavigationMenuItemMoveDestinations';
+import { getNavigationMenuItemMoveDestinationGroups } from '@/navigation-menu-item/common/utils/getNavigationMenuItemMoveDestinationGroups';
+import { useGetNavigationMenuTabLabel } from '@/navigation-menu-item/display/hooks/useGetNavigationMenuTabLabel';
 import { useNavigationMenuItemsData } from '@/navigation-menu-item/display/hooks/useNavigationMenuItemsData';
 import { useWorkspaceNavigationMenuContainers } from '@/navigation-menu-item/display/hooks/useWorkspaceNavigationMenuContainers';
 import { NavigationMenuItemSelectableItem } from '@/navigation-menu-item/edit/components/NavigationMenuItemSelectableItem';
+import { useNavigationMenuItemVisibilityOption } from '@/navigation-menu-item/edit/hooks/useNavigationMenuItemVisibilityOption';
 import { type NavigationMenuItemOption } from '@/navigation-menu-item/edit/types/NavigationMenuItemOption';
-import { useIsFeatureEnabled } from '@/workspace/hooks/useIsFeatureEnabled';
+
+type NavigationMenuItemMoveOptionGroup = {
+  id: string;
+  label?: string;
+  options: NavigationMenuItemOption[];
+};
 
 type NavigationMenuItemActionsProps = {
   item: NavigationMenuItem;
@@ -44,11 +50,10 @@ export const NavigationMenuItemActions = ({
   onClose,
 }: NavigationMenuItemActionsProps) => {
   const { t } = useLingui();
+  const getNavigationMenuTabLabel = useGetNavigationMenuTabLabel();
+  const { homeNavigationMenuTabLabel } = useHomeNavigationMenuTab();
   const { getIcon } = useIcons();
   const { workspaceNavigationMenuItems } = useNavigationMenuItemsData();
-  const isCustomizableSidebarEnabled = useIsFeatureEnabled(
-    FeatureFlagKey.IS_CUSTOMIZABLE_SIDEBAR_ENABLED,
-  );
   const containerId =
     section === 'workspace'
       ? getNavigationMenuItemContainerId({
@@ -65,10 +70,20 @@ export const NavigationMenuItemActions = ({
     containerId: null,
   });
   const isFolder = item.type === NavigationMenuItemType.FOLDER;
-  const isMovingAcrossTabs =
-    section === 'workspace' && isCustomizableSidebarEnabled;
-  const getTabName = (tabId: string | null) =>
-    tabs.find((tab) => tab.id === tabId)?.name ?? t`Home`;
+  const parentType = workspaceNavigationMenuItems.find(
+    (candidate) => candidate.id === item.parentId,
+  )?.type;
+  const isAtContainerTopLevel =
+    section === 'workspace' &&
+    (!isDefined(item.parentId) || parentType === NavigationMenuItemType.TAB);
+  const isMovingAcrossTabs = section === 'workspace';
+  const getTabName = (tabId: string | null) => {
+    const tab = tabs.find(({ id }) => id === tabId);
+
+    return isDefined(tab)
+      ? getNavigationMenuTabLabel(tab)
+      : homeNavigationMenuTabLabel;
+  };
   const moveToLabel = isMovingAcrossTabs ? t`Move to` : t`Move to folder`;
   const index = siblings.findIndex((sibling) => sibling.id === item.id);
   const run = (action: () => Promise<void>) => {
@@ -86,7 +101,6 @@ export const NavigationMenuItemActions = ({
   ): NavigationMenuItemOption => {
     const moveOption = {
       id: destination.containerId ?? 'home',
-      contextualText: getTabName(destination.tabId),
       isDisabled: (item.parentId ?? null) === destination.containerId,
       onClick: () => run(() => moveToFolder(item.id, destination.containerId)),
     };
@@ -108,13 +122,16 @@ export const NavigationMenuItemActions = ({
         };
     }
   };
-  const getCrossTabMoveOptions = (): NavigationMenuItemOption[] =>
-    getNavigationMenuItemMoveDestinations({
+  const getCrossTabMoveOptionGroups = (): NavigationMenuItemMoveOptionGroup[] =>
+    getNavigationMenuItemMoveDestinationGroups({
       items: workspaceNavigationMenuItems,
       tabIds: tabs.map((tab) => tab.id),
-    })
-      .filter((destination) => !isFolder || destination.kind !== 'folder')
-      .map(toMoveOption);
+      canMoveIntoFolder: !isFolder,
+    }).map((group) => ({
+      id: group.tabId ?? 'home',
+      label: getTabName(group.tabId),
+      options: group.destinations.map(toMoveOption),
+    }));
   const getContainerMoveOptions = (): NavigationMenuItemOption[] => [
     {
       id: 'root',
@@ -135,9 +152,11 @@ export const NavigationMenuItemActions = ({
         onClick: () => run(() => moveToFolder(item.id, folder.id)),
       })),
   ];
-  const folders = isMovingAcrossTabs
-    ? getCrossTabMoveOptions()
-    : getContainerMoveOptions();
+  const moveOptionGroups: NavigationMenuItemMoveOptionGroup[] =
+    isMovingAcrossTabs
+      ? getCrossTabMoveOptionGroups()
+      : [{ id: 'container', options: getContainerMoveOptions() }];
+  const moveOptions = moveOptionGroups.flatMap((group) => group.options);
   const actions: NavigationMenuItemOption[] = [
     {
       id: 'up',
@@ -159,7 +178,7 @@ export const NavigationMenuItemActions = ({
       Icon: IconFolderSymlink,
       isDisabled:
         (isFolder && !isMovingAcrossTabs) ||
-        folders.every((option) => option.isDisabled),
+        moveOptions.every((option) => option.isDisabled),
       hasSubMenu: true,
       onClick: () => goToPage('folders'),
     },
@@ -179,28 +198,56 @@ export const NavigationMenuItemActions = ({
       onClick: () =>
         onAdd({ parentId: item.parentId ?? undefined, position: index + 1 }),
     },
-    {
-      id: 'remove',
-      label: t`Remove from sidebar`,
-      Icon: IconTrash,
-      accent: 'danger',
-      onClick: () => run(() => remove(item.id)),
-    },
   ];
+  const removeAction: NavigationMenuItemOption = {
+    id: 'remove',
+    label: t`Remove from sidebar`,
+    Icon: IconTrash,
+    accent: 'danger',
+    onClick: () => run(() => remove(item.id)),
+  };
+  const workspaceItemVisibilityOption =
+    useNavigationMenuItemVisibilityOption(item);
+  const visibilityOption =
+    section === 'workspace' ? workspaceItemVisibilityOption : null;
+  const addItemActionIds = ['before', 'after'];
+  const visibleActions = isAtContainerTopLevel
+    ? actions.filter((option) => !addItemActionIds.includes(option.id))
+    : actions;
+
   return (
     <>
       <Dropdown.Page id="root">
         <Dropdown.Section>
-          {actions.map((option) => (
+          {visibleActions.map((option) => (
             <NavigationMenuItemSelectableItem key={option.id} item={option} />
           ))}
+          {!isDefined(visibilityOption) && (
+            <NavigationMenuItemSelectableItem item={removeAction} />
+          )}
         </Dropdown.Section>
+        {isDefined(visibilityOption) && (
+          <>
+            <Dropdown.Separator />
+            <Dropdown.Section>
+              <NavigationMenuItemSelectableItem item={visibilityOption} />
+              <NavigationMenuItemSelectableItem item={removeAction} />
+            </Dropdown.Section>
+          </>
+        )}
       </Dropdown.Page>
       <Dropdown.Page id="folders">
         <Dropdown.Back>{moveToLabel}</Dropdown.Back>
         <Dropdown.Section scrollable>
-          {folders.map((option) => (
-            <NavigationMenuItemSelectableItem key={option.id} item={option} />
+          {moveOptionGroups.map((group) => (
+            <Dropdown.Section key={group.id} label={group.label}>
+              {group.options.map((option) => (
+                <NavigationMenuItemSelectableItem
+                  key={option.id}
+                  item={option}
+                />
+              ))}
+            </Dropdown.Section>
           ))}
         </Dropdown.Section>
       </Dropdown.Page>

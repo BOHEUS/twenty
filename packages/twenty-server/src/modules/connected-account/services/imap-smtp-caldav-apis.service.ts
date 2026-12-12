@@ -110,11 +110,11 @@ export class ImapSmtpCalDavApiService {
 
     const shouldCreateMessageChannel =
       !isDefined(existingMessageChannel) &&
-      Boolean(input.connectionParameters.IMAP);
+      isDefined(input.connectionParameters.IMAP);
 
     const shouldCreateCalendarChannel =
       !isDefined(existingCalendarChannel) &&
-      Boolean(input.connectionParameters.CALDAV);
+      isDefined(input.connectionParameters.CALDAV);
 
     await this.connectedAccountRepository.manager.transaction(
       async (transactionManager: EntityManager) => {
@@ -184,7 +184,7 @@ export class ImapSmtpCalDavApiService {
       },
     );
 
-    await this.channelVisibilityRuleSyncSchedulerService.scheduleSyncIfEnabled(
+    await this.channelVisibilityRuleSyncSchedulerService.scheduleSync(
       workspaceId,
     );
 

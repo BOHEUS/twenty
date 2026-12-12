@@ -2,7 +2,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { t } from '@lingui/core/macro';
 import { useStore } from 'jotai';
 import { useCallback } from 'react';
-import { assertIsDefinedOrThrow, isNonEmptyArray } from 'twenty-shared/utils';
+import { assertIsDefinedOrThrow } from 'twenty-shared/utils';
 import { useToast } from 'twenty-ui/components/feedback';
 
 import { AI_CHAT_NEW_THREAD_DEFAULT_RECIPIENTS } from '@/ai-chat/composer/constants/AiChatNewThreadDefaultRecipients';
@@ -10,7 +10,8 @@ import { useLoadAiChatThread } from '@/ai-chat/threads/hooks/useLoadAiChatThread
 import { aiChatComposerDraftsState } from '@/ai-chat/states/composer/aiChatComposerDraftsState';
 import { aiChatThreadReplyIsSendingFamilyState } from '@/ai-chat/states/reply/aiChatThreadReplyIsSendingFamilyState';
 import { aiChatComposerNewThreadRecipientsFamilyState } from '@/ai-chat/composer/states/aiChatComposerNewThreadRecipientsFamilyState';
-import { aiChatComposerUploadingFilesFamilyState } from '@/ai-chat/composer/states/aiChatComposerUploadingFilesFamilyState';
+import { hasAiChatComposerLocalFileWithStatus } from '@/ai-chat/composer/utils/hasAiChatComposerLocalFileWithStatus';
+import { removeAiChatComposerSentLocalFiles } from '@/ai-chat/composer/utils/removeAiChatComposerSentLocalFiles';
 import { aiChatComposerAttachmentsFamilyState } from '@/ai-chat/composer/states/aiChatComposerAttachmentsFamilyState';
 import { getToastOptionsFromError } from '@/error-handler/utils/getToastOptionsFromError';
 import { OpenDirectMessageDocument } from '~/generated-metadata/graphql';
@@ -32,28 +33,40 @@ export const useOpenNewAiChatAsDirectMessage = () => {
       serializedDraft: string;
     }) => {
       if (
-        isNonEmptyArray(
-          store.get(
-            aiChatComposerUploadingFilesFamilyState.atomFamily({
-              threadId: newChatThreadId,
-            }),
-          ),
-        ) ||
-        isNonEmptyArray(
-          store.get(
-            aiChatComposerAttachmentsFamilyState.atomFamily({
-              threadId: newChatThreadId,
-            }),
-          ),
-        )
+        hasAiChatComposerLocalFileWithStatus({
+          store,
+          threadId: newChatThreadId,
+          status: 'uploading',
+        })
       ) {
         enqueueToast({
           status: 'error',
-          children: t`Direct messages don't support attachments.`,
+          children: t`Wait for the attachments to finish uploading.`,
         });
 
         return;
       }
+
+      if (
+        hasAiChatComposerLocalFileWithStatus({
+          store,
+          threadId: newChatThreadId,
+          status: 'failed',
+        })
+      ) {
+        enqueueToast({
+          status: 'error',
+          children: t`Retry or remove the attachments that failed to upload.`,
+        });
+
+        return;
+      }
+
+      const newChatAttachmentsAtom =
+        aiChatComposerAttachmentsFamilyState.atomFamily({
+          threadId: newChatThreadId,
+        });
+      const newChatAttachments = store.get(newChatAttachmentsAtom);
 
       const isSendingMessageAtom =
         aiChatThreadReplyIsSendingFamilyState.atomFamily({
@@ -74,6 +87,17 @@ export const useOpenNewAiChatAsDirectMessage = () => {
         );
         assertIsDefinedOrThrow(directMessageThread);
 
+        store.set(newChatAttachmentsAtom, (attachments) =>
+          attachments.filter(
+            (attachment) => !newChatAttachments.includes(attachment),
+          ),
+        );
+        removeAiChatComposerSentLocalFiles({
+          store,
+          threadId: newChatThreadId,
+          attachments: newChatAttachments,
+        });
+
         if (
           store.get(aiChatComposerDraftsState.atom)[newChatThreadId] ===
           serializedDraft
@@ -93,7 +117,7 @@ export const useOpenNewAiChatAsDirectMessage = () => {
           );
         }
 
-        return directMessageThreadId;
+        return { directMessageThreadId, attachments: newChatAttachments };
       } catch (error) {
         enqueueToast(getToastOptionsFromError({ error }));
       } finally {

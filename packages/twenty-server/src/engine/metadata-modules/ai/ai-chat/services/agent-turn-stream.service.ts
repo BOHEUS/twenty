@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import {
   createUIMessageStream,
+  type FinishReason,
   readUIMessageStream,
   type TextStreamPart,
   type ToolSet,
@@ -9,9 +10,11 @@ import {
   type UIMessageStreamWriter,
 } from 'ai';
 import {
+  type AgentChatSubscriptionEvent,
   type ExtendedUIMessage,
   type ExtendedUIMessagePart,
   isSilentAgentChatMessageParts,
+  isToolsOnlyAgentChatMessageParts,
 } from 'twenty-shared/ai';
 import { isDefined } from 'twenty-shared/utils';
 import { v5 as uuidv5 } from 'uuid';
@@ -34,15 +37,14 @@ import {
   AgentChatStreamRecoveryService,
 } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-recovery.service';
 import { AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
+import { InboxThreadLastMessageTextService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-last-message-text.service';
 import { type AgentChatTurnOutcome } from 'src/engine/metadata-modules/ai/ai-chat/types/agent-chat-turn-outcome.type';
 import {
   classifyAgentChatTurnOutcome,
   resolveSupersededTurnOutcome,
 } from 'src/engine/metadata-modules/ai/ai-chat/utils/classify-agent-chat-turn-outcome.util';
-import { findAwaitingCallText } from 'src/engine/metadata-modules/ai/ai-chat/utils/find-awaiting-call-text.util';
 import { hasReplyText } from 'src/engine/metadata-modules/ai/ai-chat/utils/has-reply-text.util';
-import { findLastMessageText } from 'src/engine/metadata-modules/ai/ai-chat/utils/find-last-message-text.util';
-import { formatErrorWithCause } from 'src/engine/metadata-modules/ai/ai-chat/utils/format-error-with-cause.util';
+import { formatErrorWithCause } from 'src/utils/format-error-with-cause.util';
 import {
   mapErrorToStreamError,
   type StreamErrorPayload,
@@ -50,6 +52,7 @@ import {
 import { getCancelChannel } from 'src/engine/metadata-modules/ai/ai-chat/utils/get-cancel-channel.util';
 import { mapAgentChatTurnOutcomeToTurnStatus } from 'src/engine/metadata-modules/ai/ai-chat/utils/map-agent-chat-turn-outcome-to-turn-status.util';
 import { updateAgentChatThreadUsage } from 'src/engine/metadata-modules/ai/ai-chat/utils/update-agent-chat-thread-usage.util';
+import { AGENT_TURN_INTERRUPTED_ERROR } from 'src/engine/metadata-modules/ai/ai-history/constants/agent-turn-interrupted-error.constant';
 import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
 import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
 import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
@@ -81,6 +84,7 @@ export type AgentTurnStreamResult = {
   replyParts: ExtendedUIMessagePart[];
   isAborted: boolean;
   streamError: unknown;
+  finishReason: FinishReason | undefined;
   usage: AgentTurnStreamUsage;
   modelConfig: AiModelConfig | null;
 };
@@ -113,6 +117,7 @@ export type AgentTurnStreamInput<
     streamed: AgentTurnStreamResult & { started: TStarted },
   ) => Promise<TCompletion>;
   isBackgroundRun?: boolean;
+  canEndWithToolsOnly?: boolean;
 };
 
 export type AgentTurnStreamOutput<
@@ -127,17 +132,48 @@ export type AgentTurnStreamOutput<
 export type AgentTurnFinish = {
   outcome: AgentChatTurnOutcome;
   isAwaitingAnswer: boolean;
-  // the thread as it was before this turn, absent when another stream took the thread over
+  // the thread as it was before this turn, absent when no reply was saved to it
   threadBefore: AgentChatThreadWorkspaceEntity | null;
+  isSuperseded: boolean;
+};
+
+const getTurnEndEvent = ({
+  turnId,
+  threadId,
+  assistantMessageId,
+  stopReason,
+  outcome,
+}: {
+  turnId: string;
+  threadId: string | null;
+  assistantMessageId: string;
+  stopReason: StepDebitResult['stopReason'];
+  outcome: AgentChatTurnOutcome | undefined;
+}): AgentChatSubscriptionEvent => {
+  if (stopReason === 'workspaceAllowance') {
+    return { type: 'credits-exhausted', turnId };
+  }
+
+  if (outcome?.kind === 'failed' && outcome.failurePhase === 'interrupted') {
+    return { type: 'stream-error', ...AGENT_TURN_INTERRUPTED_ERROR };
+  }
+
+  if (isDefined(threadId)) {
+    return { type: 'message-persisted', messageId: assistantMessageId, turnId };
+  }
+
+  return { type: 'run-finished', turnId };
 };
 
 const getTurnWithoutTextReason = ({
   isAborted,
   streamError,
+  finishReason,
   stopReason,
 }: {
   isAborted: boolean;
   streamError: unknown;
+  finishReason: FinishReason | undefined;
   stopReason: StepDebitResult['stopReason'];
 }): string => {
   if (isAborted) {
@@ -146,6 +182,10 @@ const getTurnWithoutTextReason = ({
 
   if (isDefined(streamError)) {
     return 'stream-error';
+  }
+
+  if (finishReason === 'content-filter') {
+    return 'content-filtered';
   }
 
   if (stopReason === 'userAllowance') {
@@ -173,6 +213,7 @@ export class AgentTurnStreamService {
     private readonly conversationWriterService: AgentConversationWriterService,
     private readonly turnRecorderService: AgentTurnRecorderService,
     private readonly threadService: AgentChatThreadService,
+    private readonly inboxThreadLastMessageTextService: InboxThreadLastMessageTextService,
   ) {}
 
   // Keeps the claim alive and stoppable while the work runs, and releases it however the work ends
@@ -300,6 +341,7 @@ export class AgentTurnStreamService {
     startTurn,
     completeTurn,
     isBackgroundRun = false,
+    canEndWithToolsOnly = false,
   }: AgentTurnStreamInput<TStarted, TCompletion>): Promise<
     AgentTurnStreamOutput<TStarted, TCompletion>
   > {
@@ -341,6 +383,7 @@ export class AgentTurnStreamService {
       stopReason: completion.stopReason,
       isWaiting: completion.isWaiting,
       isBackgroundRun,
+      canEndWithToolsOnly,
     });
 
     // a worker shutting down interrupted the turn, which fails rather than ends as stopped
@@ -363,16 +406,13 @@ export class AgentTurnStreamService {
       .publish({
         threadId: channelId,
         workspaceId,
-        event:
-          completion.stopReason === 'workspaceAllowance'
-            ? { type: 'credits-exhausted', turnId }
-            : isDefined(threadId)
-              ? {
-                  type: 'message-persisted',
-                  messageId: streamed.assistantMessageId,
-                  turnId,
-                }
-              : { type: 'run-finished', turnId },
+        event: getTurnEndEvent({
+          turnId,
+          threadId,
+          assistantMessageId: streamed.assistantMessageId,
+          stopReason: completion.stopReason,
+          outcome: finish?.outcome,
+        }),
         shouldKeepCatchup: isDefined(threadId),
       })
       .catch((error: unknown) =>
@@ -418,6 +458,7 @@ export class AgentTurnStreamService {
       replyParts: [],
       isAborted: false,
       streamError: undefined,
+      finishReason: undefined,
       usage,
       modelConfig: null,
     };
@@ -457,11 +498,12 @@ export class AgentTurnStreamService {
                 agentId,
                 isBuiltInAssistant,
               }),
-            onEnd: async ({ responseMessage, isAborted }) => {
+            onEnd: async ({ responseMessage, isAborted, finishReason }) => {
               try {
                 result.streamError ??= source.getStreamError?.();
                 result.replyParts = responseMessage.parts;
                 result.isAborted = isAborted;
+                result.finishReason = finishReason;
                 isFinalizing = true;
                 await source.pendingWrites;
               } finally {
@@ -570,12 +612,13 @@ export class AgentTurnStreamService {
     stopReason,
     isWaiting = false,
     isBackgroundRun = false,
+    canEndWithToolsOnly = false,
   }: Pick<
     AgentTurnStreamInput<
       { source: AgentTurnStreamSource },
       AgentTurnCompletion
     >,
-    'workspaceId' | 'claim' | 'turnId' | 'agentId'
+    'workspaceId' | 'claim' | 'turnId' | 'agentId' | 'canEndWithToolsOnly'
   > & {
     result: AgentTurnStreamResult;
     modelId: string;
@@ -587,11 +630,7 @@ export class AgentTurnStreamService {
   }): Promise<AgentTurnFinish | null> {
     const threadId = claim?.threadId ?? null;
     const { replyParts, assistantMessageId } = result;
-    // a turn that only waits on the member still needs a preview in chat lists
-    const replyText =
-      findLastMessageText(replyParts) ?? findAwaitingCallText(replyParts);
     const hasText = hasReplyText(replyParts);
-    const isSilent = isSilentAgentChatMessageParts(replyParts);
     const awaitingParts = findAwaitingPausingToolParts(replyParts);
     // without an answerable call nothing can resume the turn, so fail rather than wait forever
     const isAwaitingAnswer =
@@ -600,11 +639,20 @@ export class AgentTurnStreamService {
     const outcome = classifyAgentChatTurnOutcome({
       hasText,
       isAborted: result.isAborted,
+      isInterrupted: result.finishReason === 'interrupted',
       isAwaitingUserAnswer: awaitingParts.length > 0 || isWaiting,
-      isSilent,
+      isSilent: isSilentAgentChatMessageParts(replyParts),
+      isToolsOnly:
+        canEndWithToolsOnly &&
+        result.finishReason === 'stop' &&
+        isToolsOnlyAgentChatMessageParts(replyParts),
+      isContentFiltered: result.finishReason === 'content-filter',
       stopReason,
       isTextReplyRequired: !isBackgroundRun,
     });
+    const isQuiet =
+      outcome.kind === 'completed' &&
+      (outcome.outcome === 'silent' || outcome.outcome === 'tools_only');
 
     if (!isBackgroundRun && isDefined(claim)) {
       this.logTurnWithoutText({
@@ -613,7 +661,7 @@ export class AgentTurnStreamService {
         modelId,
         stopReason,
         hasText,
-        isSilent,
+        isQuiet,
         hasAwaitingCall: awaitingParts.length > 0,
       });
     }
@@ -642,7 +690,12 @@ export class AgentTurnStreamService {
     if (replyParts.length === 0 || !isDefined(claim)) {
       await finishTurn();
 
-      return { outcome, isAwaitingAnswer, threadBefore: null };
+      return {
+        outcome,
+        isAwaitingAnswer,
+        threadBefore: null,
+        isSuperseded: false,
+      };
     }
 
     const threadBefore = await this.threadRepository.findOne(workspaceId, {
@@ -654,8 +707,18 @@ export class AgentTurnStreamService {
         outcome: resolveSupersededTurnOutcome(outcome),
         isAwaitingAnswer,
         threadBefore: null,
+        isSuperseded: true,
       };
     }
+
+    const shouldRecordActivity =
+      !isQuiet && (!isBackgroundRun || isAwaitingAnswer);
+    const lastMessageText = shouldRecordActivity
+      ? await this.inboxThreadLastMessageTextService.fromReplyParts({
+          workspaceId,
+          replyParts,
+        })
+      : null;
 
     await this.conversationWriterService.upsertAssistantMessage({
       workspaceId,
@@ -671,8 +734,8 @@ export class AgentTurnStreamService {
       workspaceId,
       threadId: claim.threadId,
       streamId: claim.streamId,
-      lastMessageText: replyText,
-      shouldRecordActivity: !isSilent && (!isBackgroundRun || isAwaitingAnswer),
+      lastMessageText,
+      shouldRecordActivity,
       usage: {
         contextWindowTokens: result.modelConfig?.contextWindowTokens ?? null,
         conversationSize: result.usage.conversationSize,
@@ -683,12 +746,12 @@ export class AgentTurnStreamService {
     if (!totalsUpdate.affected) {
       // the reply is saved even though a newer stream owns the thread, and its activity is
       // best-effort so it never turns the saved reply into an error
-      if (!isSilent && !isBackgroundRun) {
+      if (!isQuiet && !isBackgroundRun) {
         await this.threadService
           .recordThreadActivity({
             workspaceId,
             threadId: claim.threadId,
-            text: replyText,
+            text: lastMessageText,
           })
           .catch((error: unknown) =>
             this.logger.warn(
@@ -700,7 +763,8 @@ export class AgentTurnStreamService {
       return {
         outcome: resolveSupersededTurnOutcome(outcome),
         isAwaitingAnswer,
-        threadBefore: null,
+        threadBefore,
+        isSuperseded: true,
       };
     }
 
@@ -713,36 +777,37 @@ export class AgentTurnStreamService {
 
     await finishTurn();
 
-    return { outcome, isAwaitingAnswer, threadBefore };
+    return { outcome, isAwaitingAnswer, threadBefore, isSuperseded: false };
   }
 
   private logTurnWithoutText({
     claim: { threadId, workspaceId },
-    result: { replyParts, isAborted, streamError, usage },
+    result: { replyParts, isAborted, streamError, finishReason, usage },
     modelId,
     stopReason,
     hasText,
-    isSilent,
+    isQuiet,
     hasAwaitingCall,
   }: {
     claim: Pick<AgentChatStreamClaim, 'threadId' | 'workspaceId'>;
     result: Pick<
       AgentTurnStreamResult,
-      'replyParts' | 'isAborted' | 'streamError' | 'usage'
+      'replyParts' | 'isAborted' | 'streamError' | 'finishReason' | 'usage'
     >;
     modelId: string;
     stopReason: StepDebitResult['stopReason'];
     hasText: boolean;
-    isSilent: boolean;
+    isQuiet: boolean;
     hasAwaitingCall: boolean;
   }): void {
-    if ((!isAborted && hasText) || hasAwaitingCall || isSilent) {
+    if ((!isAborted && hasText) || hasAwaitingCall || isQuiet) {
       return;
     }
 
     const reason = getTurnWithoutTextReason({
       isAborted,
       streamError,
+      finishReason,
       stopReason,
     });
 
