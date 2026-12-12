@@ -8,6 +8,7 @@ import { pruneUndefined } from 'src/logic-functions/data/prune-undefined';
 import { type EnrichmentAdapter } from 'src/logic-functions/types/enrichment-adapter.type';
 import { type LushaContactSearchItem } from 'src/logic-functions/types/lusha-search-item.type';
 import { type PersonRecord } from 'src/logic-functions/types/person-record.type';
+import { attachLushaSignals } from 'src/logic-functions/utils/attach-lusha-signals';
 import { buildPersonSearchItem } from 'src/logic-functions/utils/build-person-search-item';
 import {
   buildPersonLushaData,
@@ -27,17 +28,21 @@ export const personEnrichmentAdapter: EnrichmentAdapter<
   fieldNamesDroppableOnWriteFailure: ['emails', 'phones'],
   readRecords: readPeople,
   buildSearchItem: buildPersonSearchItem,
-  searchAndEnrich: ({ apiKey, items, revealPhones }) =>
-    callLushaApi({
-      path: '/contacts/search-and-enrich',
+  searchAndEnrich: async ({ apiKey, items, revealPhones }) =>
+    attachLushaSignals({
+      path: '/contacts/signals',
       apiKey,
-      body: {
-        contacts: items,
-        reveal: revealPhones ? ['emails', 'phones'] : ['emails'],
-        // A partial profile still fills some fields, which beats reporting the
-        // record as not found.
-        options: { includePartialProfiles: true },
-      },
+      enrichResult: await callLushaApi({
+        path: '/contacts/search-and-enrich',
+        apiKey,
+        body: {
+          contacts: items,
+          reveal: revealPhones ? ['emails', 'phones'] : ['emails'],
+          // A partial profile still fills some fields, which beats reporting the
+          // record as not found.
+          options: { includePartialProfiles: true },
+        },
+      }),
     }),
   buildUpdateData: async ({
     client,

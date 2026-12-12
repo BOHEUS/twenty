@@ -29,6 +29,10 @@ workspace admin fills in:
   Lusha account needs API V3 access.
 - **Reveal phone numbers**: off by default, because phone numbers cost more
   credits than emails. Workflows and the AI chat can override it for a run.
+- **Fetch signals**: off by default. When on, each enriched person also gets
+  their job change and promotion signals, and each company its headcount,
+  hiring, website traffic, IT spend, intent and news signals, in the **Lusha
+  Signals** field. Lusha bills every signal it returns.
 
 A server admin can also set a `LUSHA_DEFAULT_API_KEY` on the Lusha application
 registration of the instance. Workspaces that leave the app setting empty

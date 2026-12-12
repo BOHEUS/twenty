@@ -125,6 +125,7 @@ export const buildCompanyLushaData = ({
     }),
     lushaLastEnrichedAt: enrichedAt,
     lushaEnrichmentStatus: 'ENRICHED',
+    lushaSignals: toJsonObject(lushaCompany.signals),
     lushaRawPayload: lushaCompany,
   });
 };

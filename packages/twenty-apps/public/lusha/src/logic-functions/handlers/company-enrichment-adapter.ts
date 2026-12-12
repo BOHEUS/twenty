@@ -5,6 +5,7 @@ import {
 import { type CompanyRecord } from 'src/logic-functions/types/company-record.type';
 import { type EnrichmentAdapter } from 'src/logic-functions/types/enrichment-adapter.type';
 import { type LushaCompanySearchItem } from 'src/logic-functions/types/lusha-search-item.type';
+import { attachLushaSignals } from 'src/logic-functions/utils/attach-lusha-signals';
 import { buildCompanySearchItem } from 'src/logic-functions/utils/build-company-search-item';
 import {
   buildCompanyLushaData,
@@ -23,11 +24,15 @@ export const companyEnrichmentAdapter: EnrichmentAdapter<
   fieldNamesDroppableOnWriteFailure: ['lushaPhones'],
   readRecords: readCompanies,
   buildSearchItem: buildCompanySearchItem,
-  searchAndEnrich: ({ apiKey, items }) =>
-    callLushaApi({
-      path: '/companies/search-and-enrich',
+  searchAndEnrich: async ({ apiKey, items }) =>
+    attachLushaSignals({
+      path: '/companies/signals',
       apiKey,
-      body: { companies: items, options: { includePartialProfiles: true } },
+      enrichResult: await callLushaApi({
+        path: '/companies/search-and-enrich',
+        apiKey,
+        body: { companies: items, options: { includePartialProfiles: true } },
+      }),
     }),
   buildUpdateData: async ({ record, match, enrichedAt }) => ({
     ...buildCompanyStandardData({ company: record, lushaCompany: match }),

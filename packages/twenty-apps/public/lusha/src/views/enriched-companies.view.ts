@@ -155,6 +155,13 @@ export default defineView({
       position: 18,
       isVisible: true,
     },
+    {
+      universalIdentifier: '38874ce0-043e-4011-9342-086df1721fbc',
+      fieldMetadataUniversalIdentifier:
+        LUSHA_FIELD_UNIVERSAL_IDENTIFIERS.company.lushaSignals,
+      position: 19,
+      isVisible: true,
+    },
   ],
   filters: [
     {

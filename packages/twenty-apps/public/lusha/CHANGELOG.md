@@ -2,6 +2,11 @@
 
 All notable changes to this application are documented in this file.
 
+## Unreleased
+
+- Optionally fetch Lusha signals for enriched people and companies into a new
+  Lusha Signals field, behind the Fetch signals setting.
+
 ## 0.1.0
 
 - Enrich People and Companies with the Lusha API V3, from the command menu, a

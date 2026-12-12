@@ -15,6 +15,9 @@ export const LUSHA_API_KEY_VARIABLE_UNIVERSAL_IDENTIFIER =
 export const LUSHA_REVEAL_PHONES_VARIABLE_UNIVERSAL_IDENTIFIER =
   'a2c7093e-d279-4857-a65b-1dff89086acb';
 
+export const LUSHA_FETCH_SIGNALS_VARIABLE_UNIVERSAL_IDENTIFIER =
+  '4f0c810a-f4df-4d55-b00f-fbe2ce9b3c4e';
+
 export const LUSHA_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIERS = {
   enrichPeople: '92563ade-895b-4c27-83f1-0c24aa7bc0ca',
   enrichCompanies: '8ecfafe1-dd46-458a-b24c-038540ea3cbb',
@@ -57,6 +60,7 @@ export const LUSHA_FIELD_UNIVERSAL_IDENTIFIERS = {
     lushaEnrichmentStatus: 'd8b96115-b4e3-4b82-8279-d83c3ecdd679',
     lushaLastEnrichedAt: '9e73993c-f4b0-4b71-b871-380b6cf3c35b',
     lushaRawPayload: '17c130ed-019b-450e-8912-181191d4f9ca',
+    lushaSignals: '5a90e76e-b3b3-4208-868a-0ce9174867c1',
   },
   company: {
     lushaId: '7b18a018-0baa-4f91-b2f5-ad20ff2e9efb',
@@ -82,5 +86,6 @@ export const LUSHA_FIELD_UNIVERSAL_IDENTIFIERS = {
     lushaEnrichmentStatus: '26684a2b-f4f6-4189-8900-6e3351b91d38',
     lushaLastEnrichedAt: '40f19f56-42f1-4a6e-8acd-1c5dfdb4736b',
     lushaRawPayload: '4f8c20aa-87de-4307-9e79-2a34d531b3e5',
+    lushaSignals: 'a2f3f9d0-9dab-4b95-82a0-74bb35a1d373',
   },
 } as const;

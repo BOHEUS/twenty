@@ -103,6 +103,7 @@ export const buildPersonLushaData = ({
     lushaDataUpdatedAt: parseLushaDate(contact.updateDate),
     lushaLastEnrichedAt: enrichedAt,
     lushaEnrichmentStatus: 'ENRICHED',
+    lushaSignals: toJsonObject(contact.signals),
     lushaRawPayload: contact,
   });
 };
