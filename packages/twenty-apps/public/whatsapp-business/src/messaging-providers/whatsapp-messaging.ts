@@ -11,9 +11,7 @@ export default defineMessagingProvider({
   name: 'whatsapp-messaging',
   displayName: 'WhatsApp Business',
   conversationStyle: 'chat',
-  connectionProvider: { universalIdentifier: WHATSAPP_CONNECTION_PROVIDER_UNIVERSAL_IDENTIFIER },
-  sendMessageLogicFunction: { universalIdentifier: WHATSAPP_LOGIC_FUNCTION_SEND_MESSAGE_UNIVERSAL_IDENTIFIER },
-  markThreadAsReadLogicFunction: {
-    universalIdentifier: WHATSAPP_LOGIC_FUNCTION_MARK_THREAD_AS_READ_UNIVERSAL_IDENTIFIER,
-  },
+  connectionProviderUniversalIdentifier: WHATSAPP_CONNECTION_PROVIDER_UNIVERSAL_IDENTIFIER,
+  sendMessageLogicFunctionUniversalIdentifier: WHATSAPP_LOGIC_FUNCTION_SEND_MESSAGE_UNIVERSAL_IDENTIFIER,
+  markThreadAsReadLogicFunctionUniversalIdentifier: WHATSAPP_LOGIC_FUNCTION_MARK_THREAD_AS_READ_UNIVERSAL_IDENTIFIER,
 });

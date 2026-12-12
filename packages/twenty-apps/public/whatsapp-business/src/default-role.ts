@@ -61,6 +61,6 @@ export default defineApplicationRole({
     SystemPermissionFlag.AI,
     SystemPermissionFlag.UPLOAD_FILE,
     // the settings tab saves the webhook secrets through updateOneApplicationVariable
-    SystemPermissionFlag.APPLICATIONS,
+    SystemPermissionFlag.WORKSPACE_APPS,
   ],
 });

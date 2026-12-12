@@ -45,6 +45,6 @@
     "twenty-ui": "^2.71.0",
     "typescript": "^5.9.3",
     "vite-tsconfig-paths": "^4.2.1",
-    "vitest": "^5.0.5"
+    "vitest": "^4.1.12"
   }
 }
