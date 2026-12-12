@@ -9,7 +9,7 @@ import { RelationType } from 'src/engine/metadata-modules/field-metadata/interfa
 import {
   type ConcurrencyLimiter,
   createConcurrencyLimiter,
-} from 'src/engine/api/common/common-nested-relations-processor/utils/create-concurrency-limiter.util';
+} from 'src/utils/create-concurrency-limiter.util';
 import { assignManyToOneRelationRecords } from 'src/engine/api/common/common-nested-relations-processor/utils/assign-many-to-one-relation-records.util';
 import { assignOneToManyRelationRecords } from 'src/engine/api/common/common-nested-relations-processor/utils/assign-one-to-many-relation-records.util';
 import { getUniqueRelationIds } from 'src/engine/api/common/common-nested-relations-processor/utils/get-unique-relation-ids.util';
@@ -240,10 +240,14 @@ export class ProcessNestedRelationsHelper {
       name: relationFieldName,
     });
 
-    const relationIds = getUniqueRelationIds({
-      records: parentObjectRecords,
-      idField:
-        relationType === RelationType.ONE_TO_MANY ? 'id' : joinColumnName,
+    const relationIds = await this.findRelationIds({
+      parentObjectMetadataItem,
+      parentObjectRecords,
+      relationType,
+      joinColumnName,
+      sourceFieldName: relationFieldName,
+      repository,
+      useReplica,
     });
 
     if (
@@ -298,7 +302,7 @@ export class ProcessNestedRelationsHelper {
           flatObjectMetadataMaps,
           flatFieldMetadataMaps,
           parentObjectMetadataItem: targetObjectMetadata,
-          parentObjectRecords: relationResults as ObjectRecord[],
+          parentObjectRecords: relationResults,
           selection: relationSelection.selection,
           limit,
           authContext,
@@ -326,6 +330,46 @@ export class ProcessNestedRelationsHelper {
       valuesByParentRecordId,
       relations: nestedRelationsAggregatedValues,
     };
+  }
+
+  private async findRelationIds({
+    parentObjectMetadataItem,
+    parentObjectRecords,
+    relationType,
+    joinColumnName,
+    sourceFieldName,
+    repository,
+    useReplica,
+  }: {
+    parentObjectMetadataItem: Pick<FlatObjectMetadata, 'id' | 'nameSingular'>;
+    parentObjectRecords: ObjectRecord[];
+    relationType: RelationType;
+    joinColumnName: string;
+    sourceFieldName: string;
+    repository?: WorkspaceRepository;
+    useReplica: boolean;
+  }): Promise<string[]> {
+    if (relationType !== RelationType.ONE_TO_MANY) {
+      return getUniqueRelationIds({
+        records: parentObjectRecords,
+        idField: joinColumnName,
+      });
+    }
+
+    const parentObjectRepository = isDefined(repository)
+      ? repository.getRepositoryForObjectMetadataId(parentObjectMetadataItem.id)
+      : this.workspaceOrmManager.getRepository(
+          parentObjectMetadataItem.nameSingular,
+          { useReplica },
+        );
+
+    return parentObjectRepository.filterRecordIdsWithReadableRelation({
+      recordIds: getUniqueRelationIds({
+        records: parentObjectRecords,
+        idField: 'id',
+      }),
+      relationFieldName: sourceFieldName,
+    });
   }
 
   private getTargetObjectMetadata({
@@ -395,8 +439,7 @@ export class ProcessNestedRelationsHelper {
     referenceQueryBuilder: WorkspaceSelectQueryBuilder;
     targetObjectRepository: WorkspaceRepository;
     column: string;
-    // oxlint-disable-next-line typescript/no-explicit-any
-    ids: any[];
+    ids: string[];
     relationType: RelationType;
     perParentLimit: number;
     parentRecordsCount: number;
@@ -407,8 +450,7 @@ export class ProcessNestedRelationsHelper {
     >;
     relationQueryParser: CommonQueryParser;
   }): Promise<{
-    // oxlint-disable-next-line typescript/no-explicit-any
-    relationResults: any[];
+    relationResults: ObjectRecord[];
     valuesByParentRecordId: CommonRelationAggregatedValues['valuesByParentRecordId'];
   }> {
     if (ids.length === 0) {
@@ -466,7 +508,7 @@ export class ProcessNestedRelationsHelper {
         .setFindOptions(findOptionsWithJoinColumn)
         .where(`${qualifiedColumn} IN (:...ids)`, { ids })
         .take(perParentLimit * parentRecordsCount)
-        .getMany();
+        .getMany<ObjectRecord>();
 
       return { relationResults: result, valuesByParentRecordId };
     }
@@ -509,7 +551,7 @@ export class ProcessNestedRelationsHelper {
       });
     }
 
-    const result = await hydrationQueryBuilder.getMany();
+    const result = await hydrationQueryBuilder.getMany<ObjectRecord>();
 
     return { relationResults: result, valuesByParentRecordId };
   }
@@ -616,8 +658,7 @@ export class ProcessNestedRelationsHelper {
     selectedColumns,
   }: {
     parentRecords: ObjectRecord[];
-    // oxlint-disable-next-line typescript/no-explicit-any
-    relationResults: any[];
+    relationResults: ObjectRecord[];
     key: string;
     relatedRecordJoinColumnName: string;
     parentRecordJoinColumnName: string;

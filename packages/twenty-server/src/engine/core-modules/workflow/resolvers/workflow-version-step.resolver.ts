@@ -24,6 +24,7 @@ import { WorkflowVersionValidationGraphqlApiExceptionFilter } from 'src/engine/c
 import { WorkflowVersionStepGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-version-step-graphql-api-exception.filter';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
 import { type AuthContextUser } from 'src/engine/core-modules/auth/types/auth-context.type';
+import { CoreWorkflowAccessService } from 'src/engine/core-modules/workflow/services/core-workflow-access.service';
 import { CoreWorkflowVersionListService } from 'src/engine/core-modules/workflow/services/core-workflow-version-list.service';
 import { WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
 import { AuthUserWorkspaceId } from 'src/engine/decorators/auth/auth-user-workspace-id.decorator';
@@ -116,6 +117,7 @@ export class WorkflowVersionStepResolver {
     private readonly workspaceCacheService: WorkspaceCacheService,
     private readonly codeStepRunnerService: CodeStepRunnerService,
     private readonly mcpToolStepTestService: McpToolStepTestService,
+    private readonly coreWorkflowAccessService: CoreWorkflowAccessService,
   ) {}
 
   // Related to https://github.com/twentyhq/private-issues/issues/478
@@ -130,7 +132,7 @@ export class WorkflowVersionStepResolver {
       workspaceId,
     });
 
-    if (!account) {
+    if (!account || isDefined(account.archivedAt)) {
       return null;
     }
 
@@ -259,7 +261,6 @@ export class WorkflowVersionStepResolver {
   ): Promise<TestMcpToolStepDTO> {
     const { flatApplication } = await this.findWorkflowFlatApplicationOrThrow({
       workspace,
-      userWorkspaceId,
       workflowVersionId,
     });
 
@@ -278,13 +279,11 @@ export class WorkflowVersionStepResolver {
   @UseGuards(AccessPolicyGuard(WORKFLOW_CODE_STEP_ACCESS_POLICY))
   async workflowCodeStepAvailablePackages(
     @AuthWorkspace() workspace: WorkspaceEntity,
-    @AuthUserWorkspaceId() userWorkspaceId: string,
     @Args('workflowVersionId', { type: () => UUIDScalarType })
     workflowVersionId: string,
   ): Promise<Record<string, string>> {
     const { flatApplication } = await this.findWorkflowApplicationOrThrow({
       workspace,
-      userWorkspaceId,
       workflowVersionId,
     });
 
@@ -303,7 +302,6 @@ export class WorkflowVersionStepResolver {
     const { flatApplication, workflowId } =
       await this.findWorkflowApplicationOrThrow({
         workspace,
-        userWorkspaceId,
         workflowVersionId,
       });
 
@@ -321,17 +319,18 @@ export class WorkflowVersionStepResolver {
 
   private async findWorkflowFlatApplicationOrThrow({
     workspace: { id: workspaceId },
-    userWorkspaceId,
     workflowVersionId,
   }: {
     workspace: Pick<WorkspaceEntity, 'id'>;
-    userWorkspaceId: string;
     workflowVersionId: string;
   }): Promise<{ flatApplication: FlatApplication; workflowId: string }> {
+    await this.coreWorkflowAccessService.assertCoreWorkflowVersionsAreAccessibleOrThrow(
+      { workspaceId, coreWorkflowVersionIds: [workflowVersionId] },
+    );
+
     const coreWorkflowVersion =
       await this.coreWorkflowVersionListService.findOneByCoreWorkflowVersionId({
         workspaceId,
-        userWorkspaceId,
         callerApplication: undefined,
         coreWorkflowVersionId: workflowVersionId,
       });
@@ -374,17 +373,14 @@ export class WorkflowVersionStepResolver {
 
   private async findWorkflowApplicationOrThrow({
     workspace,
-    userWorkspaceId,
     workflowVersionId,
   }: {
     workspace: Pick<WorkspaceEntity, 'id' | 'workspaceCustomApplicationId'>;
-    userWorkspaceId: string;
     workflowVersionId: string;
   }): Promise<{ flatApplication: FlatApplication; workflowId: string }> {
     const { flatApplication, workflowId } =
       await this.findWorkflowFlatApplicationOrThrow({
         workspace,
-        userWorkspaceId,
         workflowVersionId,
       });
 

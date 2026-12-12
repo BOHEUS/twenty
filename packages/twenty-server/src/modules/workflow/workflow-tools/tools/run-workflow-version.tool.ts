@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
-import {
-  type WorkflowToolContext,
-  type WorkflowToolDependencies,
-} from 'src/modules/workflow/workflow-tools/types/workflow-tool-dependencies.type';
+import { ToolCategory } from 'twenty-shared/ai';
+import { DefineTool } from 'src/engine/core-modules/tool-provider/decorators/define-tool.decorator';
+import { type ToolExecuteArgs } from 'src/engine/core-modules/tool-provider/types/tool-execute-args.type';
+import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
+import { WORKFLOW_TOOL_ACCESS_POLICY } from 'src/modules/workflow/workflow-tools/constants/workflow-tool-access-policy.constant';
+import { WorkflowBaseTool } from 'src/modules/workflow/workflow-tools/tools/workflow-base.tool';
+import { CoreWorkflowVersionRunService } from 'src/engine/core-modules/workflow/services/core-workflow-version-run.service';
 
 const runWorkflowVersionSchema = z.object({
   coreWorkflowVersionId: z
@@ -21,17 +24,33 @@ const runWorkflowVersionSchema = z.object({
     ),
 });
 
-type RunWorkflowVersionInput = z.infer<typeof runWorkflowVersionSchema>;
-
-export const createRunWorkflowVersionTool = (
-  deps: Pick<WorkflowToolDependencies, 'coreWorkflowVersionRunService'>,
-  context: WorkflowToolContext,
-) => ({
-  name: 'run_workflow_version' as const,
+@DefineTool({
+  name: 'run_workflow_version',
+  category: ToolCategory.WORKFLOW,
+  accessPolicy: WORKFLOW_TOOL_ACCESS_POLICY,
+  icon: 'IconSettingsAutomation',
+  isDestructive: true,
+  isOpenWorld: true,
   description:
     'Run a workflow version now, the same way the Test button in the workflow builder does. The run has real side effects: records are created or updated, emails are sent and HTTP requests are made, so confirm with the user before running a workflow that has them. The run is queued and executes in the background: follow it with get_workflow_run, which returns each step status, output and error.',
-  inputSchema: runWorkflowVersionSchema,
-  execute: async (parameters: RunWorkflowVersionInput) => {
+})
+export class RunWorkflowVersionTool extends WorkflowBaseTool<
+  typeof runWorkflowVersionSchema
+> {
+  readonly inputSchema = runWorkflowVersionSchema;
+
+  constructor(
+    private readonly coreWorkflowVersionRunService: CoreWorkflowVersionRunService,
+  ) {
+    super();
+  }
+
+  async execute({
+    input: parameters,
+    context: toolContext,
+  }: ToolExecuteArgs<typeof runWorkflowVersionSchema>): Promise<ToolOutput> {
+    const context = this.toWorkflowToolContextOrThrow(toolContext);
+
     const { authContext } = context;
 
     if (!isUserAuthContext(authContext)) {
@@ -44,7 +63,7 @@ export const createRunWorkflowVersionTool = (
     }
 
     try {
-      const { workflowRunId } = await deps.coreWorkflowVersionRunService.run({
+      const { workflowRunId } = await this.coreWorkflowVersionRunService.run({
         authContext,
         coreWorkflowVersionId: parameters.coreWorkflowVersionId,
         payload: parameters.payload,
@@ -52,8 +71,8 @@ export const createRunWorkflowVersionTool = (
 
       return {
         success: true,
-        workflowRunId,
         message: `Workflow run ${workflowRunId} started. Call get_workflow_run with this id to follow it.`,
+        result: { workflowRunId },
       };
     } catch (error) {
       return {
@@ -62,5 +81,5 @@ export const createRunWorkflowVersionTool = (
         message: `Failed to run workflow version: ${error.message}`,
       };
     }
-  },
-});
+  }
+}
