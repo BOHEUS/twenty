@@ -13,6 +13,7 @@ const personNode = (overrides: Partial<PersonNode> = {}): PersonNode => ({
 
 afterEach(() => {
   delete process.env.CRUSTDATA_CONTACT_ENRICHMENT_ENABLED;
+  delete process.env.CRUSTDATA_IDENTIFY_BY_EMAIL_ENABLED;
 });
 
 describe('extractPersonMatchParams', () => {
@@ -46,6 +47,21 @@ describe('extractPersonMatchParams', () => {
     ).toEqual({
       matchOn: 'businessEmail',
       businessEmail: 'ada@analyticalengines.com',
+    });
+  });
+
+  it('identifies a person by email when identify is on', () => {
+    process.env.CRUSTDATA_IDENTIFY_BY_EMAIL_ENABLED = 'true';
+
+    expect(
+      extractPersonMatchParams({
+        node: personNode({ linkedinLink: null }),
+        input: { records: [] },
+      }),
+    ).toEqual({
+      matchOn: 'email',
+      email: 'ada@analyticalengines.com',
+      enrichContactData: false,
     });
   });
 

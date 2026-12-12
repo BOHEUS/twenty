@@ -73,7 +73,11 @@ describe('enrichPeople', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { results, creditsUsed } = await enrichPeople([
-      { matchOn: 'profileUrl', profileUrl: PROFILE_URL, enrichContactData: false },
+      {
+        matchOn: 'profileUrl',
+        profileUrl: PROFILE_URL,
+        enrichContactData: false,
+      },
     ]);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -103,7 +107,11 @@ describe('enrichPeople', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { results, creditsUsed } = await enrichPeople([
-      { matchOn: 'profileUrl', profileUrl: PROFILE_URL, enrichContactData: true },
+      {
+        matchOn: 'profileUrl',
+        profileUrl: PROFILE_URL,
+        enrichContactData: true,
+      },
     ]);
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -136,7 +144,11 @@ describe('enrichPeople', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     const { results } = await enrichPeople([
-      { matchOn: 'profileUrl', profileUrl: PROFILE_URL, enrichContactData: true },
+      {
+        matchOn: 'profileUrl',
+        profileUrl: PROFILE_URL,
+        enrichContactData: true,
+      },
     ]);
 
     expect(results[0]).toMatchObject({ outcome: 'matched' });
@@ -154,7 +166,11 @@ describe('enrichPeople', () => {
     );
 
     const { results } = await enrichPeople([
-      { matchOn: 'profileUrl', profileUrl: PROFILE_URL, enrichContactData: false },
+      {
+        matchOn: 'profileUrl',
+        profileUrl: PROFILE_URL,
+        enrichContactData: false,
+      },
     ]);
 
     expect(results[0]).toMatchObject({
@@ -162,6 +178,95 @@ describe('enrichPeople', () => {
       httpStatus: 401,
       message: 'Invalid API key in request. (HTTP 401)',
     });
+  });
+
+  it('identifies a person by email, then enriches the matched person id', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          body: [
+            {
+              matched_on: BUSINESS_EMAIL,
+              match_type: 'email',
+              match_status: 'matched',
+              matches: [
+                {
+                  confidence_score: 1,
+                  person_data: {
+                    crustdata_person_id: 78123,
+                    basic_profile: { first_name: 'Grace' },
+                  },
+                },
+              ],
+            },
+          ],
+          creditsUsed: '1',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          body: [
+            {
+              matched_on: 78123,
+              match_status: 'matched',
+              matches: [
+                {
+                  confidence_score: 1,
+                  person_data: {
+                    crustdata_person_id: 78123,
+                    basic_profile: { first_name: 'Grace', last_name: 'Hopper' },
+                  },
+                },
+              ],
+            },
+          ],
+          creditsUsed: '2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { results, creditsUsed } = await enrichPeople([
+      { matchOn: 'email', email: BUSINESS_EMAIL, enrichContactData: false },
+    ]);
+
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.crustdata.com/person/identify',
+    );
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      emails: [BUSINESS_EMAIL],
+    });
+    expect(
+      JSON.parse(fetchMock.mock.calls[1][1].body).crustdata_person_ids,
+    ).toEqual([78123]);
+    expect(results[0]).toMatchObject({
+      outcome: 'matched',
+      data: { basic_profile: { last_name: 'Hopper' } },
+    });
+    expect(creditsUsed).toBe(3);
+  });
+
+  it('reports an email identify cannot match as not found', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          body: [
+            {
+              matched_on: BUSINESS_EMAIL,
+              match_status: 'not_found',
+              matches: [],
+            },
+          ],
+        }),
+      ),
+    );
+
+    const { results } = await enrichPeople([
+      { matchOn: 'email', email: BUSINESS_EMAIL, enrichContactData: false },
+    ]);
+
+    expect(results[0]).toMatchObject({ outcome: 'not_found' });
   });
 
   it('enriches contact data by business email when there is no profile URL', async () => {
@@ -208,7 +313,13 @@ describe('enrichPeople', () => {
       'fetch',
       vi.fn().mockResolvedValue(
         jsonResponse({
-          body: [{ matched_on: BUSINESS_EMAIL, match_status: 'not_found', matches: [] }],
+          body: [
+            {
+              matched_on: BUSINESS_EMAIL,
+              match_status: 'not_found',
+              matches: [],
+            },
+          ],
         }),
       ),
     );
@@ -230,8 +341,8 @@ describe('enrichPeople', () => {
       { matchOn: 'businessEmail', businessEmail: BUSINESS_EMAIL },
     ]);
 
-    expect(
-      fetchMock.mock.calls.map(([url]) => url),
-    ).not.toContain('https://api.crustdata.com/person/enrich');
+    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain(
+      'https://api.crustdata.com/person/enrich',
+    );
   });
 });

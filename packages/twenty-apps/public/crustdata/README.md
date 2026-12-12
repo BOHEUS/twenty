@@ -10,6 +10,7 @@ Set these in Settings -> Apps after installing:
 | --- | --- | --- |
 | `CRUSTDATA_API_KEY` | Yes | Crustdata API key. |
 | `CRUSTDATA_CONTACT_ENRICHMENT_ENABLED` | No | `true` also fetches emails and phone numbers. Off by default: it is a second billed call and Crustdata gates it to Enterprise plans. |
+| `CRUSTDATA_IDENTIFY_BY_EMAIL_ENABLED` | No | `true` resolves people without a LinkedIn URL from their email, then enriches the matched profile. Off by default: Crustdata enables identify by email per account. |
 | `CRUSTDATA_CREDIT_COST_DOLLARS` | No | Dollar cost of one Crustdata credit on your contract, used to bill workspace credits. Defaults to `0.01`. |
 
 ## Usage
@@ -22,7 +23,8 @@ Each object gets an **Enriched (Crustdata)** table view showing what came back.
 
 | Endpoint | Used for | Matches on |
 | --- | --- | --- |
-| `POST /person/enrich` | Person profile, role, education, skills, socials | Professional network (LinkedIn) profile URL only |
+| `POST /person/enrich` | Person profile, role, education, skills, socials | Professional network (LinkedIn) profile URL, or the Crustdata person ID identify returned |
+| `POST /person/identify` | Resolving an email to a Crustdata person | Email. Opt-in |
 | `POST /person/contact/enrich` | Emails and phone numbers | Same profile URL, or a business email. Opt-in, billed separately |
 | `POST /company/enrich` | Firmographics, headcount, funding, revenue, hiring, reviews | Domain, profile URL, Crustdata ID or name |
 
@@ -30,7 +32,7 @@ All requests send `x-api-version: 2025-11-01` and are capped at 25 identifiers p
 
 ## Things worth knowing
 
-**People need a LinkedIn URL for a profile.** Crustdata's synchronous person enrich matches on a professional network profile URL and nothing else; resolving an email back to a profile is an asynchronous batch job on a different endpoint. A Person without a LinkedIn URL is reported as skipped, unless contact enrichment is on and they have a work email, in which case contact enrichment runs on that email and fills in emails and phone numbers only. A Person with neither is always skipped.
+**People without a LinkedIn URL need identify.** Person enrich matches on a profile URL or a Crustdata person ID. With identify by email on, a Person who only has an email is resolved through `POST /person/identify` and then enriched on the person ID it returns. Crustdata enables identify by email per account; without it, a Person without a LinkedIn URL is skipped, unless contact enrichment is on, in which case contact enrichment runs on their email and fills in emails and phone numbers only.
 
 **Sections must be requested explicitly.** Person enrich returns only `basic_profile` and `social_handles` by default, and company enrich only `basic_info`. The app names every section it maps in `fields`.
 

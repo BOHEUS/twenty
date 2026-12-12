@@ -9,6 +9,7 @@ export const CRUSTDATA_BATCH_SIZE = 25;
 export const CRUSTDATA_PERSON_ENRICH_PATH = '/person/enrich';
 export const CRUSTDATA_CONTACT_ENRICH_PATH = '/person/contact/enrich';
 export const CRUSTDATA_COMPANY_ENRICH_PATH = '/company/enrich';
+export const CRUSTDATA_PERSON_IDENTIFY_PATH = '/person/identify';
 
 // Crustdata allows 15 requests per minute by default and answers 429 with the seconds left in the
 // window. A bulk run issues several requests back to back, so it retries rather than failing a
