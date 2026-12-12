@@ -12,7 +12,7 @@ import { type MappedRecord } from 'src/types/mapped-record';
 import { pruneUndefined } from 'src/utils/prune-undefined';
 
 export const mapPerson = (personData: HunterPersonData): MappedRecord => {
-  const { person, emailFinder } = personData;
+  const { person, emailFinder, emailVerification } = personData;
   const foundEmail = toText(emailFinder?.email);
 
   // A found email is written only when Hunter verified it; accept-all and
@@ -73,8 +73,11 @@ export const mapPerson = (personData: HunterPersonData): MappedRecord => {
     }),
     hunterEmailProvider: toText(person?.emailProvider),
     hunterFoundEmail: foundEmail,
-    hunterEmailStatus: toText(emailFinder?.verification?.status),
-    hunterEmailScore: toNumber(emailFinder?.score),
+    hunterEmailStatus:
+      toText(emailFinder?.verification?.status) ??
+      toText(emailVerification?.status),
+    hunterEmailScore:
+      toNumber(emailFinder?.score) ?? toNumber(emailVerification?.score),
     hunterEmailSources: toJsonArray(emailFinder?.sources),
   });
 

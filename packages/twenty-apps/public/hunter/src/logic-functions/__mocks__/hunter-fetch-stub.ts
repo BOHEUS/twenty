@@ -2,10 +2,14 @@ import { vi } from 'vitest';
 
 export type HunterFetchCall = { url: URL; apiKey?: string };
 
-export const jsonResponse = (status: number, json: unknown) =>
+export const jsonResponse = (
+  status: number,
+  json: unknown,
+  headers: Record<string, string> = {},
+) =>
   new Response(JSON.stringify(json), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
   });
 
 export const stubHunterFetch = (

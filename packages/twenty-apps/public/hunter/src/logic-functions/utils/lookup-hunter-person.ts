@@ -2,6 +2,7 @@ import { isNonEmptyString } from '@sniptt/guards';
 
 import {
   HUNTER_EMAIL_FINDER_CREDITS,
+  HUNTER_EMAIL_VERIFICATION_CREDITS,
   HUNTER_ENRICHMENT_CREDITS,
 } from 'src/constants/hunter-credit-costs';
 import { callHunter } from 'src/logic-functions/utils/call-hunter';
@@ -38,10 +39,12 @@ const toEmailFinderQuery = (params: HunterPersonMatchParams) =>
 export const lookupHunterPerson = async ({
   params,
   shouldFindMissingEmails,
+  shouldVerifyExistingEmails = false,
   usage,
 }: {
   params: HunterPersonMatchParams;
   shouldFindMissingEmails: boolean;
+  shouldVerifyExistingEmails?: boolean;
   usage: HunterUsage;
 }): Promise<HunterEnrichResult<HunterPersonData>> => {
   const data: HunterPersonData = {};
@@ -67,7 +70,39 @@ export const lookupHunterPerson = async ({
     ) {
       data.emailFinder = emailFinder.json as HunterEmailFinderResult;
       email = emailFinder.json.email;
-      usage.credits += HUNTER_EMAIL_FINDER_CREDITS;
+      usage.credits += emailFinder.creditsUsed ?? HUNTER_EMAIL_FINDER_CREDITS;
+      usage.billedCalls += 1;
+    }
+  }
+
+  if (isDefined(params.email) && shouldVerifyExistingEmails) {
+    const verification = await callHunter({
+      path: '/email-verifier',
+      query: { email: params.email },
+    });
+
+    if (verification.status === 'error') {
+      return {
+        outcome: 'error',
+        httpStatus: verification.httpStatus,
+        message: verification.message,
+      };
+    }
+
+    // A 202 means Hunter is still verifying and returns no status yet
+    if (
+      verification.status === 'found' &&
+      isNonEmptyString(verification.json.status)
+    ) {
+      data.emailVerification = {
+        status: verification.json.status,
+        score:
+          typeof verification.json.score === 'number'
+            ? verification.json.score
+            : undefined,
+      };
+      usage.credits +=
+        verification.creditsUsed ?? HUNTER_EMAIL_VERIFICATION_CREDITS;
       usage.billedCalls += 1;
     }
   }
@@ -97,7 +132,7 @@ export const lookupHunterPerson = async ({
         : undefined;
 
       if (hasCorePersonData(data.person) || hasCoreCompanyData(data.company)) {
-        usage.credits += HUNTER_ENRICHMENT_CREDITS;
+        usage.credits += combined.creditsUsed ?? HUNTER_ENRICHMENT_CREDITS;
         usage.billedCalls += 1;
       }
     }
@@ -119,13 +154,14 @@ export const lookupHunterPerson = async ({
       data.person = person.json as HunterPerson;
 
       if (hasCorePersonData(data.person)) {
-        usage.credits += HUNTER_ENRICHMENT_CREDITS;
+        usage.credits += person.creditsUsed ?? HUNTER_ENRICHMENT_CREDITS;
         usage.billedCalls += 1;
       }
     }
   }
 
   return isDefined(data.emailFinder) ||
+    isDefined(data.emailVerification) ||
     isDefined(data.person) ||
     isDefined(data.company)
     ? { outcome: 'matched', data }

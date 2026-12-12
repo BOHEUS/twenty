@@ -6,6 +6,7 @@ export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =
 
 export const HUNTER_APPLICATION_VARIABLE_UNIVERSAL_IDENTIFIERS = {
   findMissingEmails: '60ce18e3-a9c7-43c8-9d44-97665e698df2',
+  verifyExistingEmails: 'a87d383b-3e8e-464f-a644-f225cdcd8ac9',
 } as const;
 
 export const HUNTER_LOGIC_FUNCTION_CONSTANTS = {

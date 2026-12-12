@@ -72,6 +72,49 @@ describe('enrichPeople', () => {
     });
   });
 
+  it('verifies an existing email when the setting is on and bills what Hunter reports', async () => {
+    vi.stubEnv('HUNTER_VERIFY_EXISTING_EMAILS', 'true');
+    const calls = stubHunterFetch(({ url }) =>
+      url.pathname === '/v2/email-verifier'
+        ? jsonResponse(
+            200,
+            { data: { status: 'valid', score: 97 } },
+            { 'X-Credits-Used': '0.5' },
+          )
+        : jsonResponse(404, { errors: [] }),
+    );
+
+    const results = await enrichPeople([{ email: 'jane@acme.com' }], {
+      deadline: FAR_DEADLINE(),
+    });
+
+    expect(calls.map((call) => call.url.pathname)).toEqual([
+      '/v2/email-verifier',
+      '/v2/combined/find',
+    ]);
+    expect(results).toEqual([
+      {
+        outcome: 'matched',
+        data: { emailVerification: { status: 'valid', score: 97 } },
+      },
+    ]);
+    expect(chargeCredits).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ creditsUsedMicro: 60_000, quantity: 1 }),
+    );
+  });
+
+  it('does not verify existing emails by default', async () => {
+    const calls = stubHunterFetch(() => jsonResponse(404, { errors: [] }));
+
+    await enrichPeople([{ email: 'jane@acme.com' }], {
+      deadline: FAR_DEADLINE(),
+    });
+
+    expect(calls.map((call) => call.url.pathname)).toEqual([
+      '/v2/combined/find',
+    ]);
+  });
+
   it('does not bill a combined enrichment missing every core data set', async () => {
     stubHunterFetch(() =>
       jsonResponse(200, {

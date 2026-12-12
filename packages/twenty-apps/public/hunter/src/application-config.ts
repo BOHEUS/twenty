@@ -1,6 +1,9 @@
 import { defineApplication, FieldType } from 'twenty-sdk/define';
 
-import { HUNTER_FIND_MISSING_EMAILS_VARIABLE_NAME } from 'src/constants/application-variable-names';
+import {
+  HUNTER_FIND_MISSING_EMAILS_VARIABLE_NAME,
+  HUNTER_VERIFY_EXISTING_EMAILS_VARIABLE_NAME,
+} from 'src/constants/application-variable-names';
 import {
   HUNTER_API_KEY_VARIABLE_NAME,
   HUNTER_CREDIT_COST_DOLLARS_VARIABLE_NAME,
@@ -19,7 +22,7 @@ export default defineApplication({
   author: 'Twenty',
   billing: {
     description:
-      'Billed to your Twenty credits for the Hunter credits each enrichment uses: one per email found and 0.2 per person or company enriched. Records Hunter cannot find are free.',
+      'Billed to your Twenty credits for the Hunter credits each enrichment uses: one per email found, 0.5 per email verified and 0.2 per person or company enriched. Records Hunter cannot find are free.',
   },
   applicationVariables: {
     [HUNTER_FIND_MISSING_EMAILS_VARIABLE_NAME]: {
@@ -31,6 +34,16 @@ export default defineApplication({
       type: FieldType.BOOLEAN,
       isSecret: false,
       value: true,
+    },
+    [HUNTER_VERIFY_EXISTING_EMAILS_VARIABLE_NAME]: {
+      universalIdentifier:
+        HUNTER_APPLICATION_VARIABLE_UNIVERSAL_IDENTIFIERS.verifyExistingEmails,
+      label: 'Verify existing emails',
+      description:
+        'For people who already have an email, check its deliverability with the Hunter email verifier and store the status and score. Costs 0.5 Hunter credit per email.',
+      type: FieldType.BOOLEAN,
+      isSecret: false,
+      value: false,
     },
   },
   serverVariables: {

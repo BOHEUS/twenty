@@ -16,6 +16,12 @@ const RATE_LIMIT_HTTP_STATUS = 403;
 // 451 means the person asked Hunter not to process their data
 const NOT_FOUND_HTTP_STATUSES: ReadonlySet<number> = new Set([404, 451]);
 
+const parseCreditsUsed = (header: string | null): number | undefined => {
+  const creditsUsed = Number.parseFloat(header ?? '');
+
+  return Number.isFinite(creditsUsed) ? creditsUsed : undefined;
+};
+
 export const callHunter = async ({
   path,
   query,
@@ -55,6 +61,13 @@ export const callHunter = async ({
     }
 
     const json: unknown = await response.json().catch(() => undefined);
+    const creditsUsed = parseCreditsUsed(
+      response.headers.get('X-Credits-Used'),
+    );
+
+    if (response.ok && isRecord(json) && Array.isArray(json.data)) {
+      return { status: 'found_list', items: json.data, creditsUsed };
+    }
 
     if (!response.ok || !isRecord(json) || !isRecord(json.data)) {
       return {
@@ -67,6 +80,6 @@ export const callHunter = async ({
       };
     }
 
-    return { status: 'found', json: json.data };
+    return { status: 'found', json: json.data, creditsUsed };
   }
 };

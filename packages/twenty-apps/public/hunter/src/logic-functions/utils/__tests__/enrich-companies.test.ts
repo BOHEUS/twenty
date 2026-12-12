@@ -42,7 +42,11 @@ describe('enrichCompanies', () => {
     });
 
     const results = await enrichCompanies(
-      ['acme.com', 'thin.example', 'unknown.example'],
+      [
+        { domain: 'acme.com' },
+        { domain: 'thin.example' },
+        { domain: 'unknown.example' },
+      ],
       { deadline: Date.now() + 60_000 },
     );
 
@@ -58,5 +62,43 @@ describe('enrichCompanies', () => {
         resourceContext: 'hunter/company',
       }),
     );
+  });
+
+  it('looks up a company known only by name through its suggested domain', async () => {
+    const calls = stubHunterFetch(({ url }) => {
+      if (url.pathname === '/v2/domains-suggestion') {
+        return jsonResponse(200, {
+          data: [{ name: 'Acme', domain: 'acme.com' }],
+        });
+      }
+
+      return jsonResponse(
+        200,
+        { data: HUNTER_COMPANY_DATA_MOCK },
+        { 'X-Credits-Used': '0.3' },
+      );
+    });
+
+    const results = await enrichCompanies([{ name: 'Acme' }], {
+      deadline: Date.now() + 60_000,
+    });
+
+    expect(results.map((result) => result.outcome)).toEqual(['matched']);
+    expect(calls[0]?.url.searchParams.get('query')).toBe('Acme');
+    expect(calls[1]?.url.searchParams.get('domain')).toBe('acme.com');
+    expect(chargeCredits).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ creditsUsedMicro: 36_000, quantity: 1 }),
+    );
+  });
+
+  it('reports a name with no suggested domain as not found', async () => {
+    stubHunterFetch(() => jsonResponse(200, { data: [] }));
+
+    const results = await enrichCompanies([{ name: 'Nobody' }], {
+      deadline: Date.now() + 60_000,
+    });
+
+    expect(results.map((result) => result.outcome)).toEqual(['not_found']);
+    expect(chargeCredits).not.toHaveBeenCalled();
   });
 });

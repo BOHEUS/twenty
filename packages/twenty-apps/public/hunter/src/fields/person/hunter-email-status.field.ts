@@ -15,7 +15,7 @@ export default defineField({
   name: 'hunterEmailStatus',
   label: 'Email Status',
   description:
-    'Verification status of the found email: valid, accept_all or unknown.',
+    'Hunter verification status of the found or verified email, such as valid, invalid, accept_all or unknown.',
   icon: 'IconMailCheck',
   isNullable: true,
 });

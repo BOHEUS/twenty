@@ -7,14 +7,15 @@ import { updateCompanyRecord } from 'src/logic-functions/utils/update-company-re
 import { type BatchEnrichmentAdapter } from 'src/types/batch-enrichment-adapter';
 import { type CompanyNode } from 'src/types/company-node';
 import { type HunterCompany } from 'src/types/hunter-company';
+import { type HunterCompanyMatchParams } from 'src/types/hunter-company-match-params';
 
 export const companyEnrichmentAdapter: BatchEnrichmentAdapter<
   CompanyNode,
   HunterCompany,
-  string
+  HunterCompanyMatchParams
 > = {
   objectNameSingular: 'Company',
-  noIdentifierMessage: 'No company domain to search on Hunter.',
+  noIdentifierMessage: 'No company domain or name to search on Hunter.',
   readRecords: readCompanies,
   getNodeId: (node) => node.id,
   extractParams: extractCompanyMatchParams,

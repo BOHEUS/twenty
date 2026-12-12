@@ -43,6 +43,17 @@ describe('mapPerson', () => {
     });
   });
 
+  it('stores the verification of an existing email', () => {
+    const { hunter } = mapPerson({
+      emailVerification: { status: 'accept_all', score: 70 },
+    });
+
+    expect(hunter).toEqual({
+      hunterEmailStatus: 'accept_all',
+      hunterEmailScore: 70,
+    });
+  });
+
   it('writes a found email only when Hunter verified it', () => {
     const verified = mapPerson({
       emailFinder: {
