@@ -1,5 +1,6 @@
 import { enrichExploriumEntities } from 'src/logic-functions/utils/enrich-explorium-entities';
 import { matchExploriumEntities } from 'src/logic-functions/utils/match-explorium-entities';
+import { resolveCompanyInsights } from 'src/logic-functions/utils/resolve-company-insights';
 import { resolveExploriumIds } from 'src/logic-functions/utils/resolve-explorium-ids';
 import { type ExploriumCompanyData } from 'src/types/explorium-company-data';
 import { type ExploriumEnrichResult } from 'src/types/explorium-enrich-result';
@@ -41,6 +42,27 @@ export const enrichCompanies = async (
     resourceContext: RESOURCE_CONTEXT,
   });
 
+  // Insights add to firmographics, so a failed insight call keeps the
+  // company enrichment and leaves that insight out
+  const insights = firmographics.ok
+    ? await Promise.all(
+        resolveCompanyInsights().map(async (insight) => {
+          const insightResult = await enrichExploriumEntities({
+            path: `/businesses/${insight}/enrich`,
+            idsKey: 'business_ids',
+            idKey: 'business_id',
+            ids: Array.from(firmographics.dataById.keys()),
+            resourceContext: RESOURCE_CONTEXT,
+          });
+
+          return {
+            insight,
+            dataById: insightResult.ok ? insightResult.dataById : new Map(),
+          };
+        }),
+      )
+    : [];
+
   return matchResults.map(
     (matchResult): ExploriumEnrichResult<ExploriumCompanyData> => {
       if (matchResult.outcome !== 'matched') {
@@ -65,6 +87,13 @@ export const enrichCompanies = async (
         outcome: 'matched',
         data: {
           ...companyData,
+          ...Object.fromEntries(
+            insights.flatMap(({ insight, dataById }) => {
+              const insightData = dataById.get(matchResult.id);
+
+              return isDefined(insightData) ? [[insight, insightData]] : [];
+            }),
+          ),
           business_id: matchResult.id,
         } as ExploriumCompanyData,
       };

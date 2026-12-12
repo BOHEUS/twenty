@@ -64,6 +64,55 @@ describe('enrichCompanies', () => {
     ]);
   });
 
+  it('adds the selected company insights, keeping the enrichment when one fails', async () => {
+    vi.stubEnv(
+      'EXPLORIUM_COMPANY_INSIGHTS',
+      '["technographics","funding_and_acquisition"]',
+    );
+    const fetchMock = vi.fn(async (url: string, _init: RequestInit) => {
+      if (url.endsWith('/businesses/match')) {
+        return jsonResponse(200, {
+          matched_businesses: [{ input: {}, business_id: BUSINESS_ID }],
+        });
+      }
+
+      if (url.endsWith('/businesses/technographics/enrich')) {
+        return jsonResponse(200, {
+          data: [
+            {
+              business_id: BUSINESS_ID,
+              data: { full_tech_stack: ['Salesforce', 'Snowflake'] },
+            },
+          ],
+        });
+      }
+
+      if (url.endsWith('/businesses/funding_and_acquisition/enrich')) {
+        return jsonResponse(500, { message: 'Internal error' });
+      }
+
+      return jsonResponse(200, {
+        data: [{ business_id: BUSINESS_ID, data: { name: 'Acme Corp' } }],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const results = await enrichCompanies([
+      { matchInput: { domain: 'acme.com' } },
+    ]);
+
+    expect(results).toEqual([
+      {
+        outcome: 'matched',
+        data: {
+          business_id: BUSINESS_ID,
+          name: 'Acme Corp',
+          technographics: { full_tech_stack: ['Salesforce', 'Snowflake'] },
+        },
+      },
+    ]);
+  });
+
   it('reports a match error item as an error for that record only', async () => {
     vi.stubGlobal(
       'fetch',

@@ -135,17 +135,31 @@ export default defineView({
       isVisible: true,
     },
     {
+      universalIdentifier: '5914ad15-7ea4-49ca-8449-0e66a2c2f521',
+      fieldMetadataUniversalIdentifier:
+        EXPLORIUM_FIELD_UNIVERSAL_IDENTIFIERS.company.exploriumTechStack,
+      position: 16,
+      isVisible: true,
+    },
+    {
+      universalIdentifier: '1fb63349-2e3b-432c-ad58-fd0112371d0f',
+      fieldMetadataUniversalIdentifier:
+        EXPLORIUM_FIELD_UNIVERSAL_IDENTIFIERS.company.exploriumFunding,
+      position: 17,
+      isVisible: true,
+    },
+    {
       universalIdentifier: 'bd3cca47-518b-4be8-8f01-5ec9cea0771f',
       fieldMetadataUniversalIdentifier:
         EXPLORIUM_FIELD_UNIVERSAL_IDENTIFIERS.company.exploriumId,
-      position: 16,
+      position: 18,
       isVisible: true,
     },
     {
       universalIdentifier: '6108ad77-e742-4fb2-b3f3-0f1aae6508b9',
       fieldMetadataUniversalIdentifier:
         EXPLORIUM_FIELD_UNIVERSAL_IDENTIFIERS.company.exploriumRawPayload,
-      position: 17,
+      position: 19,
       isVisible: true,
     },
   ],

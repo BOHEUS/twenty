@@ -6,6 +6,7 @@ export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =
 
 export const EXPLORIUM_APPLICATION_VARIABLE_UNIVERSAL_IDENTIFIERS = {
   contactDetails: '19c63e87-905d-4110-a4b1-a5039b0f2a31',
+  companyInsights: 'ded10f75-d297-4ab1-bcd4-0c8f02a4c7cf',
 } as const;
 
 export const EXPLORIUM_LOGIC_FUNCTION_CONSTANTS = {
@@ -57,6 +58,8 @@ export const EXPLORIUM_FIELD_UNIVERSAL_IDENTIFIERS = {
     exploriumSic: '0bd3a775-9011-4bd5-8290-0353fdfb651c',
     exploriumSicDescription: '304ec86e-b731-4f2b-be2d-7869b0028e3e',
     exploriumLocationsDistribution: 'dbd4a98d-b540-4577-9aa5-f34b69ba1815',
+    exploriumTechStack: '81959dba-1c82-46d7-a0af-246b5c4cae1e',
+    exploriumFunding: '6d7fa005-d88f-40bc-b6c8-f8a19980879a',
     exploriumRawPayload: '1557b592-f54b-4008-9445-5ff36c3b0019',
     exploriumLastEnrichedAt: 'ceed8605-3f92-49e4-8f5a-5d0e330b6648',
     exploriumEnrichmentStatus: 'f4dfee76-7c8c-471e-83bd-e3b5b1a66873',

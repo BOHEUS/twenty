@@ -1,6 +1,10 @@
 import { defineApplication, FieldType } from 'twenty-sdk/define';
 
-import { EXPLORIUM_CONTACT_DETAILS_VARIABLE_NAME } from 'src/constants/application-variable-names';
+import {
+  EXPLORIUM_COMPANY_INSIGHTS_VARIABLE_NAME,
+  EXPLORIUM_CONTACT_DETAILS_VARIABLE_NAME,
+} from 'src/constants/application-variable-names';
+import { COMPANY_INSIGHT_OPTIONS } from 'src/constants/company-insight-options';
 import { CONTACT_DETAIL_OPTIONS } from 'src/constants/contact-detail-options';
 import { DEFAULT_CONTACT_DETAILS } from 'src/constants/default-contact-details';
 import {
@@ -33,6 +37,17 @@ export default defineApplication({
       isSecret: false,
       options: CONTACT_DETAIL_OPTIONS,
       value: DEFAULT_CONTACT_DETAILS,
+    },
+    [EXPLORIUM_COMPANY_INSIGHTS_VARIABLE_NAME]: {
+      universalIdentifier:
+        EXPLORIUM_APPLICATION_VARIABLE_UNIVERSAL_IDENTIFIERS.companyInsights,
+      label: 'Company insights',
+      description:
+        'Extra datasets fetched on company enrichment: the technology stack, and funding rounds, investors and acquisitions. Each one uses more Explorium credits per matched company. Leave empty to fetch firmographics only.',
+      type: FieldType.MULTI_SELECT,
+      isSecret: false,
+      options: COMPANY_INSIGHT_OPTIONS,
+      value: [],
     },
   },
   serverVariables: {

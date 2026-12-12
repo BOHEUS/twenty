@@ -18,4 +18,6 @@ export type ExploriumCompanyData = {
   linkedin_industry_category?: string | null;
   linkedin_profile?: string | null;
   locations_distribution?: Record<string, unknown>[] | null;
+  technographics?: Record<string, unknown>;
+  funding_and_acquisition?: Record<string, unknown>;
 };

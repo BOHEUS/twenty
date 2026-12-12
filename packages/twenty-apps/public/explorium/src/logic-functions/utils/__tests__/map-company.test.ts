@@ -53,4 +53,23 @@ describe('mapCompany', () => {
       ],
     });
   });
+
+  it('maps the tech stack and funding insights when present', () => {
+    const funding = { known_funding_total_value: 12000000, is_ipo: false };
+    const { explorium } = mapCompany({
+      ...EXPLORIUM_COMPANY_DATA_MOCK,
+      technographics: { full_tech_stack: ['Salesforce', 'salesforce', 'Okta'] },
+      funding_and_acquisition: funding,
+    });
+
+    expect(explorium.exploriumTechStack).toEqual(['Salesforce', 'Okta']);
+    expect(explorium.exploriumFunding).toEqual(funding);
+  });
+
+  it('leaves the insight fields out when no insight was fetched', () => {
+    const { explorium } = mapCompany(EXPLORIUM_COMPANY_DATA_MOCK);
+
+    expect(explorium).not.toHaveProperty('exploriumTechStack');
+    expect(explorium).not.toHaveProperty('exploriumFunding');
+  });
 });

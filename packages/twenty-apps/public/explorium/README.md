@@ -16,4 +16,4 @@ Enrich People and Companies in Twenty with Explorium data.
 
 ## Billing
 
-Billed to your Twenty credits from the Explorium credits each call reports. Records Explorium can't match cost nothing. Choose which contact details to fetch (professional email, phone numbers, both or neither) in the app's **Contact details** setting. It defaults to professional email only, since phones cost more Explorium credits. See [SETUP.md](SETUP.md).
+Billed to your Twenty credits from the Explorium credits each call reports. Records Explorium can't match cost nothing. Choose which contact details to fetch (professional email, phone numbers, both or neither) in the app's **Contact details** setting. It defaults to professional email only, since phones cost more Explorium credits. Company enrichment fetches firmographics, plus the datasets picked in the **Company insights** setting: technographics (stored in **Tech Stack**) and funding and acquisitions (stored in **Funding**). It is empty by default, since each insight uses more credits. See [SETUP.md](SETUP.md).

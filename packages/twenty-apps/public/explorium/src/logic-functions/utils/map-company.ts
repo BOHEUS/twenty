@@ -7,6 +7,7 @@ import { normalizeDomain } from 'src/logic-functions/utils/normalize-domain';
 import { normalizeLinkedinUrl } from 'src/logic-functions/utils/normalize-linkedin-url';
 import { pickSelect } from 'src/logic-functions/utils/pick-select';
 import { toJsonArray } from 'src/logic-functions/utils/to-json-array';
+import { toStringArray } from 'src/logic-functions/utils/to-string-array';
 import { toText } from 'src/logic-functions/utils/to-text';
 import { type ExploriumCompanyData } from 'src/types/explorium-company-data';
 import { type MappedRecord } from 'src/types/mapped-record';
@@ -51,6 +52,10 @@ export const mapCompany = (companyData: ExploriumCompanyData): MappedRecord => {
     exploriumLocationsDistribution: toJsonArray(
       companyData.locations_distribution,
     ),
+    exploriumTechStack: toStringArray(
+      companyData.technographics?.full_tech_stack,
+    ),
+    exploriumFunding: companyData.funding_and_acquisition,
   });
 
   return { standard, explorium };
