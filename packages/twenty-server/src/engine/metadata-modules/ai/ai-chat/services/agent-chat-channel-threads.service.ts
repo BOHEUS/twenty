@@ -21,12 +21,10 @@ import { buildAgentChatChannelThreadCursorFilter } from 'src/engine/metadata-mod
 import { decodeAgentChatChannelThreadCursorOrThrow } from 'src/engine/metadata-modules/ai/ai-chat/utils/decode-agent-chat-channel-thread-cursor-or-throw.util';
 import { encodeAgentChatChannelThreadCursor } from 'src/engine/metadata-modules/ai/ai-chat/utils/encode-agent-chat-channel-thread-cursor.util';
 import { throwAgentChatChannelsUnavailable } from 'src/engine/metadata-modules/ai/ai-chat/utils/throw-agent-chat-channels-unavailable.util';
-import { getAgentChatThreadParticipantTable } from 'src/engine/metadata-modules/ai/ai-chat/utils/get-agent-chat-thread-participant-table.util';
+import { AgentHistoryWorkspaceStorageService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-history-workspace-storage.service';
 import { WorkspaceOrmManager } from 'src/engine/twenty-orm/workspace-orm.manager';
-import { getWorkspaceSchemaName } from 'src/engine/workspace-datasource/utils/get-workspace-schema-name.util';
-import { escapeIdentifier } from 'src/engine/workspace-manager/workspace-migration/utils/remove-sql-injection.util';
 
-const { IS_UNREAD, STATUS } = AGENT_CHAT_CHANNEL_THREAD_PREDICATES;
+const { STATUS } = AGENT_CHAT_CHANNEL_THREAD_PREDICATES;
 
 const IS_ASSIGNED_TO_ME =
   'thread."assigneeId" = :channelThreadsWorkspaceMemberId::uuid';
@@ -36,8 +34,6 @@ const IS_ASSIGNED = 'thread."assigneeId" IS NOT NULL';
 const IS_UNASSIGNED = 'thread."assigneeId" IS NULL';
 
 const NEEDS_INPUT = 'thread."pendingQuestionMessageId" IS NOT NULL';
-
-const IS_WORKSPACE_MEMBER_UNREAD = `(:channelThreadsWorkspaceMemberId::uuid IS NOT NULL AND ${IS_UNREAD})`;
 
 type ReadableThreadsQuery = (readableThreads: {
   fromClause: string;
@@ -64,6 +60,7 @@ export class AgentChatChannelThreadsService {
     private readonly sharingService: AgentChatSharingService,
     private readonly channelAccessService: AgentChatChannelAccessService,
     private readonly workspaceOrmManager: WorkspaceOrmManager,
+    private readonly storageService: AgentHistoryWorkspaceStorageService,
   ) {}
 
   async findThreadIds({
@@ -164,8 +161,6 @@ export class AgentChatChannelThreadsService {
       unassignedCount: number;
       snoozedCount: number;
       doneCount: number;
-      hasUnreadOpen: boolean;
-      hasUnreadAssignedToMe: boolean;
     }>({
       authContext,
       buildQuery: ({ fromClause, parameters }) => ({
@@ -177,9 +172,7 @@ export class AgentChatChannelThreadsService {
               count(*) FILTER (WHERE ${STATUS.OPEN} AND ${IS_ASSIGNED})::int AS "assignedCount",
               count(*) FILTER (WHERE ${STATUS.OPEN} AND ${IS_UNASSIGNED})::int AS "unassignedCount",
               count(*) FILTER (WHERE ${STATUS.SNOOZED})::int AS "snoozedCount",
-              count(*) FILTER (WHERE ${STATUS.DONE})::int AS "doneCount",
-              COALESCE(bool_or(${STATUS.OPEN} AND ${IS_WORKSPACE_MEMBER_UNREAD}), false) AS "hasUnreadOpen",
-              COALESCE(bool_or(${STATUS.OPEN} AND ${IS_ASSIGNED_TO_ME} AND ${IS_WORKSPACE_MEMBER_UNREAD}), false) AS "hasUnreadAssignedToMe"
+              count(*) FILTER (WHERE ${STATUS.DONE})::int AS "doneCount"
             ${fromClause}
             AND thread."channelId" = ANY(:channelThreadsChannelIds::uuid[])
             GROUP BY thread."channelId"`,
@@ -204,9 +197,6 @@ export class AgentChatChannelThreadsService {
       unassignedCount: countByChannelId.get(id)?.unassignedCount ?? 0,
       snoozedCount: countByChannelId.get(id)?.snoozedCount ?? 0,
       doneCount: countByChannelId.get(id)?.doneCount ?? 0,
-      hasUnreadOpen: countByChannelId.get(id)?.hasUnreadOpen ?? false,
-      hasUnreadAssignedToMe:
-        countByChannelId.get(id)?.hasUnreadAssignedToMe ?? false,
     }));
   }
 
@@ -224,19 +214,18 @@ export class AgentChatChannelThreadsService {
     const workspaceMemberId = isUserAuthContext(authContext)
       ? authContext.workspaceMemberId
       : null;
-    const schema = escapeIdentifier(getWorkspaceSchemaName(workspaceId));
+    const { table } = this.storageService.getContext(workspaceId);
 
     return this.workspaceOrmManager.executeInWorkspaceContext(async () => {
-      const repository =
-        this.workspaceOrmManager.getRepository('agentChatThread');
+      const repository = this.workspaceOrmManager.getRepository('inboxThread');
       const readableThreadQueryBuilder = await repository
         .createQueryBuilder('readableThread')
         .select('"readableThread"."id"', 'id')
         .applyRowLevelPermissions();
 
       const { sql, parameters } = buildQuery({
-        fromClause: `FROM ${schema}."agentChatThread" thread
-          LEFT JOIN ${getAgentChatThreadParticipantTable(workspaceId)} participant
+        fromClause: `FROM ${table('agentChatThread')} thread
+          LEFT JOIN ${table('agentChatThreadParticipant')} participant
             ON participant."threadId" = thread.id
             AND participant."workspaceMemberId" = :channelThreadsWorkspaceMemberId::uuid
           WHERE thread."deletedAt" IS NULL

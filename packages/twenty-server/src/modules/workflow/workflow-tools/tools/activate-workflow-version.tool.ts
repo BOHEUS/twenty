@@ -1,9 +1,11 @@
 import { z } from 'zod';
-
-import {
-  type WorkflowToolContext,
-  type WorkflowToolDependencies,
-} from 'src/modules/workflow/workflow-tools/types/workflow-tool-dependencies.type';
+import { ToolCategory } from 'twenty-shared/ai';
+import { DefineTool } from 'src/engine/core-modules/tool-provider/decorators/define-tool.decorator';
+import { type ToolExecuteArgs } from 'src/engine/core-modules/tool-provider/types/tool-execute-args.type';
+import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
+import { WORKFLOW_TOOL_ACCESS_POLICY } from 'src/modules/workflow/workflow-tools/constants/workflow-tool-access-policy.constant';
+import { WorkflowBaseTool } from 'src/modules/workflow/workflow-tools/tools/workflow-base.tool';
+import { CoreWorkflowLifecycleWorkspaceService } from 'src/engine/core-modules/workflow/services/core-workflow-lifecycle.workspace-service';
 
 const activateWorkflowVersionSchema = z.object({
   coreWorkflowVersionId: z
@@ -12,28 +14,45 @@ const activateWorkflowVersionSchema = z.object({
     .describe('The core workflow version UUID to activate'),
 });
 
-type ActivateWorkflowVersionInput = z.infer<
-  typeof activateWorkflowVersionSchema
->;
-
-export const createActivateWorkflowVersionTool = (
-  deps: Pick<WorkflowToolDependencies, 'coreWorkflowLifecycleService'>,
-  context: WorkflowToolContext,
-) => ({
-  name: 'activate_workflow_version' as const,
+@DefineTool({
+  name: 'activate_workflow_version',
+  category: ToolCategory.WORKFLOW,
+  accessPolicy: WORKFLOW_TOOL_ACCESS_POLICY,
+  icon: 'IconSettingsAutomation',
   isDestructive: true,
   description:
     'Activate a workflow version. This makes the workflow version active and available for execution.',
-  inputSchema: activateWorkflowVersionSchema,
-  execute: async (parameters: ActivateWorkflowVersionInput) => {
+})
+export class ActivateWorkflowVersionTool extends WorkflowBaseTool<
+  typeof activateWorkflowVersionSchema
+> {
+  readonly inputSchema = activateWorkflowVersionSchema;
+
+  constructor(
+    private readonly coreWorkflowLifecycleService: CoreWorkflowLifecycleWorkspaceService,
+  ) {
+    super();
+  }
+
+  async execute({
+    input: parameters,
+    context: toolContext,
+  }: ToolExecuteArgs<
+    typeof activateWorkflowVersionSchema
+  >): Promise<ToolOutput> {
+    const context = this.toWorkflowToolContextOrThrow(toolContext);
+
     try {
-      return await deps.coreWorkflowLifecycleService.activateCoreWorkflowVersion(
-        {
-          workspaceId: context.workspaceId,
-          userWorkspaceId: context.userWorkspaceId,
-          coreWorkflowVersionId: parameters.coreWorkflowVersionId,
-        },
-      );
+      await this.coreWorkflowLifecycleService.activateCoreWorkflowVersion({
+        workspaceId: context.workspaceId,
+        coreWorkflowVersionId: parameters.coreWorkflowVersionId,
+      });
+
+      return {
+        success: true,
+        message: `Activated workflow version ${parameters.coreWorkflowVersionId}`,
+        result: { coreWorkflowVersionId: parameters.coreWorkflowVersionId },
+      };
     } catch (error) {
       return {
         success: false,
@@ -41,5 +60,5 @@ export const createActivateWorkflowVersionTool = (
         message: `Failed to activate workflow version: ${error.message}`,
       };
     }
-  },
-});
+  }
+}
