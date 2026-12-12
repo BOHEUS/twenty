@@ -1,4 +1,5 @@
 import { isNonEmptyString } from '@sniptt/guards';
+import { ToolCategory } from 'twenty-shared/ai';
 import { isDefined } from 'twenty-shared/utils';
 import {
   isWorkflowAiAgentGenerateStep,
@@ -9,7 +10,16 @@ import {
 } from 'twenty-shared/workflow';
 import { z } from 'zod';
 
-import { type CreatedCoreWorkflow } from 'src/engine/core-modules/workflow/services/core-workflow-mutation.workspace-service';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { DefineTool } from 'src/engine/core-modules/tool-provider/decorators/define-tool.decorator';
+import { type ToolExecuteArgs } from 'src/engine/core-modules/tool-provider/types/tool-execute-args.type';
+import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
+import { CoreWorkflowLifecycleWorkspaceService } from 'src/engine/core-modules/workflow/services/core-workflow-lifecycle.workspace-service';
+import {
+  CoreWorkflowMutationWorkspaceService,
+  type CreatedCoreWorkflow,
+} from 'src/engine/core-modules/workflow/services/core-workflow-mutation.workspace-service';
+import { WorkflowAiAgentStepAgentService } from 'src/modules/workflow/workflow-builder/workflow-version-step/services/workflow-ai-agent-step-agent.service';
 import {
   WorkflowVersionStepException,
   WorkflowVersionStepExceptionCode,
@@ -17,10 +27,9 @@ import {
 import { type WorkflowVersionEdge } from 'src/modules/workflow/workflow-builder/utils/assemble-workflow-version-content.util';
 import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
 import { workflowStepConnectionOptionsSchema } from 'src/modules/workflow/workflow-tools/tools/schemas/workflow-step-connection-options.schema';
-import {
-  type WorkflowToolContext,
-  type WorkflowToolDependencies,
-} from 'src/modules/workflow/workflow-tools/types/workflow-tool-dependencies.type';
+import { WORKFLOW_TOOL_ACCESS_POLICY } from 'src/modules/workflow/workflow-tools/constants/workflow-tool-access-policy.constant';
+import { WorkflowBaseTool } from 'src/modules/workflow/workflow-tools/tools/workflow-base.tool';
+import { assertIfElseStepsEndWithElseBranchOrThrow } from 'src/modules/workflow/workflow-tools/utils/assert-if-else-steps-end-with-else-branch-or-throw.util';
 import { type WorkflowTrigger } from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
 
 const createCompleteWorkflowSchema = z.object({
@@ -55,15 +64,11 @@ const createCompleteWorkflowSchema = z.object({
 
 type CreateCompleteWorkflowToolDeps = {
   coreWorkflowMutationService: Pick<
-    WorkflowToolDependencies['coreWorkflowMutationService'],
+    CoreWorkflowMutationWorkspaceService,
     'createWorkflowWithContent'
   >;
-  coreWorkflowLifecycleService: Pick<
-    WorkflowToolDependencies['coreWorkflowLifecycleService'],
-    'activateCoreWorkflowVersion'
-  >;
   workflowAiAgentStepAgentService: Pick<
-    WorkflowToolDependencies['workflowAiAgentStepAgentService'],
+    WorkflowAiAgentStepAgentService,
     'findAgentRunnableByNewStepOrThrow'
   >;
 };
@@ -74,11 +79,11 @@ type CreateCompleteWorkflowFailure = {
   error: string;
 };
 
-export const createCreateCompleteWorkflowTool = (
-  deps: CreateCompleteWorkflowToolDeps,
-  context: WorkflowToolContext,
-) => ({
-  name: 'create_complete_workflow' as const,
+@DefineTool({
+  name: 'create_complete_workflow',
+  category: ToolCategory.WORKFLOW,
+  accessPolicy: WORKFLOW_TOOL_ACCESS_POLICY,
+  icon: 'IconSettingsAutomation',
   description: `Create a complete workflow with trigger, steps, and connections in a single operation.
 
 CRITICAL SCHEMA REQUIREMENTS:
@@ -117,28 +122,38 @@ This is the most efficient way for AI to create workflows as it handles all the 
 Returns the core workflow ID and core workflow version ID, which every other workflow tool expects.
 
 Call validate_workflow once when the workflow is complete, before activating.`,
-  inputSchema: createCompleteWorkflowSchema,
-  execute: async (parameters: {
-    name: string;
-    description?: string;
-    trigger: WorkflowTrigger;
-    steps: WorkflowAction[];
-    edges?: Array<{
-      source: string;
-      target: string;
-      sourceConnectionOptions?: z.infer<
-        typeof workflowStepConnectionOptionsSchema
-      >;
-    }>;
-    activate?: boolean;
-  }) => {
+})
+export class CreateCompleteWorkflowTool extends WorkflowBaseTool<
+  typeof createCompleteWorkflowSchema
+> {
+  readonly inputSchema = createCompleteWorkflowSchema;
+
+  constructor(
+    private readonly coreWorkflowMutationService: CoreWorkflowMutationWorkspaceService,
+    private readonly coreWorkflowLifecycleService: CoreWorkflowLifecycleWorkspaceService,
+    private readonly workflowAiAgentStepAgentService: WorkflowAiAgentStepAgentService,
+  ) {
+    super();
+  }
+
+  async execute({
+    input: parameters,
+    context: toolContext,
+  }: ToolExecuteArgs<
+    typeof createCompleteWorkflowSchema
+  >): Promise<ToolOutput> {
+    const context = this.toWorkflowToolContextOrThrow(toolContext);
+
     const creation = await createWorkflowOrBuildFailure({
-      deps,
+      deps: {
+        coreWorkflowMutationService: this.coreWorkflowMutationService,
+        workflowAiAgentStepAgentService: this.workflowAiAgentStepAgentService,
+      },
       workspaceId: context.workspaceId,
-      userWorkspaceId: context.userWorkspaceId,
+      authContext: context.authContext,
       name: parameters.name,
-      trigger: parameters.trigger,
-      steps: parameters.steps,
+      trigger: parameters.trigger as WorkflowTrigger,
+      steps: parameters.steps as WorkflowAction[],
       edges: parameters.edges ?? [],
     });
 
@@ -157,9 +172,8 @@ Call validate_workflow once when the workflow is complete, before activating.`,
 
     if (parameters.activate) {
       try {
-        await deps.coreWorkflowLifecycleService.activateCoreWorkflowVersion({
+        await this.coreWorkflowLifecycleService.activateCoreWorkflowVersion({
           workspaceId: context.workspaceId,
-          userWorkspaceId: context.userWorkspaceId,
           coreWorkflowVersionId,
         });
       } catch (error) {
@@ -177,13 +191,13 @@ Call validate_workflow once when the workflow is complete, before activating.`,
       message: `Workflow "${parameters.name}" created successfully with ${parameters.steps.length} steps`,
       result,
     };
-  },
-});
+  }
+}
 
 const createWorkflowOrBuildFailure = async ({
   deps,
   workspaceId,
-  userWorkspaceId,
+  authContext,
   name,
   trigger,
   steps,
@@ -191,7 +205,7 @@ const createWorkflowOrBuildFailure = async ({
 }: {
   deps: CreateCompleteWorkflowToolDeps;
   workspaceId: string;
-  userWorkspaceId: string | undefined;
+  authContext: WorkspaceAuthContext;
   name: string;
   trigger: WorkflowTrigger;
   steps: WorkflowAction[];
@@ -202,10 +216,10 @@ const createWorkflowOrBuildFailure = async ({
 > => {
   try {
     assertStepTypesAreSupported(steps);
+    assertIfElseStepsEndWithElseBranchOrThrow(steps);
     await assertAiAgentStepsRunReusableAgentsOrThrow({
       deps,
       workspaceId,
-      userWorkspaceId,
       steps,
     });
 
@@ -213,7 +227,7 @@ const createWorkflowOrBuildFailure = async ({
       createdWorkflow:
         await deps.coreWorkflowMutationService.createWorkflowWithContent({
           workspaceId,
-          userWorkspaceId,
+          authContext,
           name,
           trigger,
           steps,
@@ -260,12 +274,10 @@ const assertStepTypesAreSupported = (steps: WorkflowAction[]): void => {
 const assertAiAgentStepsRunReusableAgentsOrThrow = async ({
   deps,
   workspaceId,
-  userWorkspaceId,
   steps,
 }: {
   deps: Pick<CreateCompleteWorkflowToolDeps, 'workflowAiAgentStepAgentService'>;
   workspaceId: string;
-  userWorkspaceId: string | undefined;
   steps: WorkflowAction[];
 }): Promise<void> => {
   const agentIds = new Set(
@@ -283,7 +295,6 @@ const assertAiAgentStepsRunReusableAgentsOrThrow = async ({
       deps.workflowAiAgentStepAgentService.findAgentRunnableByNewStepOrThrow({
         agentId,
         workspaceId,
-        userWorkspaceId,
       }),
     ),
   );
