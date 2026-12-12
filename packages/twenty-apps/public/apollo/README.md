@@ -27,8 +27,14 @@ database events and agents have nobody behind them, so they need a connection
 shared with the workspace. If Apollo rejects a token, the app reports it and the
 connection shows as needing a reconnect.
 
-Enrichment consumes Apollo credits; asking for personal emails on People
-consumes extra ones.
+Enrichment consumes Apollo credits; asking for personal emails or phone
+numbers on People consumes extra ones.
+
+Apollo returns mobile and direct phone numbers a few minutes after the
+enrichment. With **Reveal phone numbers** on, the app asks Apollo to keep the
+result for polling, then checks back every minute (up to ten times) with the
+same connection and writes the numbers onto the people it matched. Polling is
+used instead of Apollo's webhook because that webhook is unsigned.
 
 ## Getting started
 

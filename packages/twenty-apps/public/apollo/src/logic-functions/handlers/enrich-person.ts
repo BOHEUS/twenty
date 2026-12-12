@@ -12,6 +12,7 @@ import { type EnrichmentResult } from 'src/logic-functions/types/enrichment-resu
 import { type PersonRecord } from 'src/logic-functions/types/person-record.type';
 import { buildPersonMatchParams } from 'src/logic-functions/utils/build-person-match-params';
 import { fetchApolloPerson } from 'src/logic-functions/utils/fetch-apollo-person';
+import { enqueuePhoneCollection } from 'src/logic-functions/utils/enqueue-phone-collection';
 import { findApolloConnection } from 'src/logic-functions/utils/find-apollo-connection';
 import {
   buildPersonApolloData,
@@ -23,10 +24,12 @@ import { isDefined } from 'src/logic-functions/data/is-defined';
 export const enrichPersonHandler = async ({
   recordId,
   revealPersonalEmails = false,
+  revealPhoneNumbers = false,
   context,
 }: {
   recordId: string;
   revealPersonalEmails?: boolean;
+  revealPhoneNumbers?: boolean;
   context: Pick<LogicFunctionExecutionContext, 'userWorkspaceId'>;
 }): Promise<EnrichmentResult> => {
   const connection = await findApolloConnection(context);
@@ -83,6 +86,7 @@ export const enrichPersonHandler = async ({
     params,
     accessToken: connection.accessToken,
     revealPersonalEmails,
+    revealPhoneNumbers,
   });
 
   if (!matchResult.success) {
@@ -138,6 +142,13 @@ export const enrichPersonHandler = async ({
   };
 
   await updatePersonRecord({ client, recordId, data });
+
+  if (isDefined(matchResult.phoneRequestId)) {
+    await enqueuePhoneCollection({
+      requestId: matchResult.phoneRequestId,
+      userWorkspaceId: context.userWorkspaceId ?? null,
+    });
+  }
 
   return {
     success: true,

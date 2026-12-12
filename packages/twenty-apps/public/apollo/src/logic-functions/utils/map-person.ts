@@ -12,7 +12,7 @@ import { toNumber } from '../data/to-number';
 import { toStringArray } from '../data/to-string-array';
 import { toText } from '../data/to-text';
 
-const readPhoneNumbers = (person: ApolloRecord): unknown[] | undefined =>
+export const readPhoneNumbers = (person: ApolloRecord): unknown[] | undefined =>
   toJsonArray(person.phone_numbers) ??
   toJsonArray(toJsonObject(person.contact)?.phone_numbers);
 
@@ -27,7 +27,7 @@ const buildFullName = (person: ApolloRecord) => {
   return { firstName: firstName ?? '', lastName: lastName ?? '' };
 };
 
-const buildPhones = (person: ApolloRecord) => {
+export const buildPhones = (person: ApolloRecord) => {
   const firstPhone = toJsonObject(readPhoneNumbers(person)?.[0]);
   const number =
     toText(firstPhone?.sanitized_number) ?? toText(firstPhone?.raw_number);

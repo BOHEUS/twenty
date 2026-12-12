@@ -1,13 +1,13 @@
 import { type ApolloRecord } from 'src/logic-functions/types/apollo-record.type';
-import { toJsonArray, toJsonObject } from "../data/to-json";
-import { isDefined } from "../data/is-defined";
-import { toText } from "src/logic-functions/data/to-text";
-import { pruneUndefined } from "src/logic-functions/data/prune-undefined";
-import { toNumber } from "src/logic-functions/data/to-number";
-import { buildLinks } from "src/logic-functions/data/build-links";
-import { buildCurrencyFromUsd } from "src/logic-functions/data/build-currency-from-usd";
-import { buildAddress } from "src/logic-functions/data/build-address";
-import { toStringArray } from "src/logic-functions/data/to-string-array";
+import { toJsonArray, toJsonObject } from '../data/to-json';
+import { isDefined } from '../data/is-defined';
+import { toText } from 'src/logic-functions/data/to-text';
+import { pruneUndefined } from 'src/logic-functions/data/prune-undefined';
+import { toNumber } from 'src/logic-functions/data/to-number';
+import { buildLinks } from 'src/logic-functions/data/build-links';
+import { buildCurrencyFromUsd } from 'src/logic-functions/data/build-currency-from-usd';
+import { buildAddress } from 'src/logic-functions/data/build-address';
+import { toStringArray } from 'src/logic-functions/data/to-string-array';
 
 const buildPhones = (organization: ApolloRecord) => {
   const primaryPhone = toJsonObject(organization.primary_phone);
@@ -58,9 +58,9 @@ export const buildCompanyStandardData = (
   });
 
 export const buildCompanyApolloData = ({
-                                         organization,
-                                         enrichedAt,
-                                       }: {
+  organization,
+  enrichedAt,
+}: {
   organization: ApolloRecord;
   enrichedAt: string;
 }): Record<string, unknown> =>
@@ -106,6 +106,8 @@ export const buildCompanyApolloData = ({
     apolloAlexaRanking: toNumber(organization.alexa_ranking),
     apolloLanguages: toStringArray(organization.languages),
     apolloTechnologyNames: toStringArray(organization.technology_names),
+    apolloNaicsCodes: toStringArray(organization.naics_codes),
+    apolloSicCodes: toStringArray(organization.sic_codes),
     apolloCurrentTechnologies: toJsonArray(organization.current_technologies),
     apolloRetailLocationCount:
       toNumber(organization.num_retail_locations) ??

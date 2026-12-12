@@ -17,6 +17,7 @@ export const APOLLO_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIERS = {
   enrichCompanies: 'e78113e5-7983-45c4-a32b-5feb2f4edc51',
   enrichPeople: '1e6e06ca-6f7f-46b2-a145-ea1915f39422',
   onCompanyUpdated: '6248b3fe-a8af-404a-8e38-19df98f73d81',
+  collectPhoneNumbers: 'f2e91357-e97c-4248-926e-b7cc3d2623a2',
 } as const;
 
 export const APOLLO_LOGIC_FUNCTION_ROUTE_PATHS = {
@@ -66,6 +67,8 @@ export const APOLLO_FIELD_UNIVERSAL_IDENTIFIERS = {
     apolloAlexaRanking: '4b9a1409-a50a-45f9-b80b-16ff81af1e19',
     apolloLanguages: '35be2fd8-7ab0-45e4-b43e-8691cf24a3c8',
     apolloTechnologyNames: 'bfe81b32-f1b8-426c-9724-8b710e16cd9c',
+    apolloNaicsCodes: '62a7c6cd-1541-4154-8ed1-502a636e1e21',
+    apolloSicCodes: '22171b4f-e42d-4663-a800-9dae40ef069c',
     apolloCurrentTechnologies: '6d46f4b4-3e55-4563-ac74-d3f3827644be',
     apolloRetailLocationCount: 'd57b0ac9-9e4a-42f7-a0af-5e0f643420bf',
     apolloCorporateHierarchy: 'fe5629fd-746f-4c06-aa4a-e901f4fa3c70',

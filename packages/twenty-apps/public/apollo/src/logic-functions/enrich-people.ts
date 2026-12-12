@@ -34,6 +34,12 @@ const inputSchema: InputJsonSchema = {
         'Ask Apollo for personal email addresses. This consumes extra Apollo credits.',
       label: 'Reveal personal emails',
     },
+    revealPhoneNumbers: {
+      type: 'boolean',
+      description:
+        'Ask Apollo for mobile and direct phone numbers. They arrive a few minutes later and consume extra Apollo credits.',
+      label: 'Reveal phone numbers',
+    },
   },
   required: ['records'],
   additionalProperties: false,

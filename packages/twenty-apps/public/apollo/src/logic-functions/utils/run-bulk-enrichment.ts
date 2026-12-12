@@ -11,6 +11,7 @@ import { type BulkEnrichmentInput } from 'src/logic-functions/types/bulk-enrichm
 import { type BulkEnrichmentResult } from 'src/logic-functions/types/bulk-enrichment-result.type';
 import { type EnrichmentResult } from 'src/logic-functions/types/enrichment-result.type';
 import { aggregateBulkEnrichmentResult } from 'src/logic-functions/utils/aggregate-bulk-enrichment-result';
+import { enqueuePhoneCollection } from 'src/logic-functions/utils/enqueue-phone-collection';
 import { findApolloConnection } from 'src/logic-functions/utils/find-apollo-connection';
 import { toRecordIds } from 'src/logic-functions/utils/to-record-ids';
 import { chunk } from '../data/chunk';
@@ -130,6 +131,7 @@ const enrichBatch = async <TRecord extends { id: string }, TMatchParams>({
   client,
   accessToken,
   revealPersonalEmails,
+  revealPhoneNumbers,
   matchableRecords,
   resultByRecordId,
 }: {
@@ -137,9 +139,10 @@ const enrichBatch = async <TRecord extends { id: string }, TMatchParams>({
   client: CoreApiClient;
   accessToken: string;
   revealPersonalEmails: boolean;
+  revealPhoneNumbers: boolean;
   matchableRecords: MatchableRecord<TMatchParams>[];
   resultByRecordId: ResultByRecordId;
-}): Promise<{ isAuthFailure: boolean }> => {
+}): Promise<{ isAuthFailure: boolean; phoneRequestId?: string }> => {
   const enrichedAt = new Date().toISOString();
 
   const writeStatus = (recordIds: string[], status: 'NOT_FOUND' | 'ERROR') =>
@@ -156,6 +159,7 @@ const enrichBatch = async <TRecord extends { id: string }, TMatchParams>({
     params: matchableRecords.map(({ params }) => params),
     accessToken,
     revealPersonalEmails,
+    revealPhoneNumbers,
   });
 
   if (!matchResult.success) {
@@ -247,7 +251,7 @@ const enrichBatch = async <TRecord extends { id: string }, TMatchParams>({
     await writeStatus(failedRecordIds, 'ERROR').catch(() => undefined);
   }
 
-  return { isAuthFailure: false };
+  return { isAuthFailure: false, phoneRequestId: matchResult.phoneRequestId };
 };
 
 export const runBulkEnrichment = async <
@@ -287,14 +291,22 @@ export const runBulkEnrichment = async <
       items: matchableRecords,
       size: APOLLO_BULK_BATCH_SIZE,
     })) {
-      const { isAuthFailure } = await enrichBatch({
+      const { isAuthFailure, phoneRequestId } = await enrichBatch({
         adapter,
         client,
         accessToken: connection.accessToken,
         revealPersonalEmails: input.revealPersonalEmails ?? false,
+        revealPhoneNumbers: input.revealPhoneNumbers ?? false,
         matchableRecords: batch,
         resultByRecordId,
       });
+
+      if (isDefined(phoneRequestId)) {
+        await enqueuePhoneCollection({
+          requestId: phoneRequestId,
+          userWorkspaceId: context.userWorkspaceId ?? null,
+        });
+      }
 
       if (isAuthFailure) {
         await reportConnectionAuthFailure({

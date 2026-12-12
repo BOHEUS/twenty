@@ -11,12 +11,20 @@ const handler = (
   {
     recordId,
     revealPersonalEmails,
+    revealPhoneNumbers,
   }: {
     recordId: string;
     revealPersonalEmails?: boolean;
+    revealPhoneNumbers?: boolean;
   },
   context: LogicFunctionExecutionContext,
-) => enrichPersonHandler({ recordId, revealPersonalEmails, context });
+) =>
+  enrichPersonHandler({
+    recordId,
+    revealPersonalEmails,
+    revealPhoneNumbers,
+    context,
+  });
 
 export default defineLogicFunction({
   universalIdentifier: APOLLO_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIERS.enrichPerson,
@@ -37,6 +45,11 @@ export default defineLogicFunction({
           type: 'boolean',
           description:
             'Ask Apollo for personal email addresses. This consumes extra Apollo credits.',
+        },
+        revealPhoneNumbers: {
+          type: 'boolean',
+          description:
+            'Ask Apollo for mobile and direct phone numbers. They arrive a few minutes later and consume extra Apollo credits.',
         },
       },
       required: ['recordId'],
@@ -59,6 +72,10 @@ export default defineLogicFunction({
           revealPersonalEmails: {
             type: 'boolean',
             label: 'Reveal personal emails',
+          },
+          revealPhoneNumbers: {
+            type: 'boolean',
+            label: 'Reveal phone numbers',
           },
         },
       },

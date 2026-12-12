@@ -58,6 +58,44 @@ describe('fetchApolloPeopleBulk', () => {
     });
   });
 
+  it('should ask for phone numbers by polling and return the request to poll', async () => {
+    const fetchMock = stubFetch({
+      request_id_str: 'request-7',
+      matches: [{ id: 'apollo-1', phone_enrichment: { status: 'pending' } }],
+    });
+
+    const result = await fetchApolloPeopleBulk({
+      params: [{ email: 'tim@apollo.io' }],
+      accessToken: 'access-token',
+      revealPersonalEmails: false,
+      revealPhoneNumbers: true,
+    });
+
+    expect(result).toMatchObject({
+      success: true,
+      phoneRequestId: 'request-7',
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://api.apollo.io/api/v1/people/bulk_match?reveal_personal_emails=false&reveal_phone_number=true&poll_only=true',
+    );
+  });
+
+  it('should not poll when Apollo started no phone lookup', async () => {
+    stubFetch({
+      request_id_str: 'request-7',
+      matches: [{ id: 'apollo-1', phone_enrichment: { status: 'skipped' } }],
+    });
+
+    const result = await fetchApolloPeopleBulk({
+      params: [{ email: 'tim@apollo.io' }],
+      accessToken: 'access-token',
+      revealPersonalEmails: false,
+      revealPhoneNumbers: true,
+    });
+
+    expect(result).toMatchObject({ success: true, phoneRequestId: undefined });
+  });
+
   it('should surface an Apollo error without blaming the connection', async () => {
     stubFetch({}, 429);
 

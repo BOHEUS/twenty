@@ -19,6 +19,7 @@ export type BulkEnrichmentAdapter<
     params: TMatchParams[];
     accessToken: string;
     revealPersonalEmails: boolean;
+    revealPhoneNumbers: boolean;
   }) => Promise<ApolloApiResult<(ApolloRecord | undefined)[]>>;
   buildData: (args: {
     match: ApolloRecord;

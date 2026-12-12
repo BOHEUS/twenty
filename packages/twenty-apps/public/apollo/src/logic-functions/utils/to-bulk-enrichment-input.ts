@@ -4,7 +4,7 @@ import { type RoutePayload } from 'twenty-sdk/define';
 import {
   type BulkEnrichmentFunctionInput,
   type BulkEnrichmentInput,
-  type BulkEnrichmentRouteBody
+  type BulkEnrichmentRouteBody,
 } from 'src/logic-functions/types/bulk-enrichment-input.type';
 
 const isRoutePayload = (
@@ -19,5 +19,6 @@ export const toBulkEnrichmentInput = (
     ? {
         records: input.body?.recordIds ?? [],
         revealPersonalEmails: input.body?.revealPersonalEmails,
+        revealPhoneNumbers: input.body?.revealPhoneNumbers,
       }
     : input;
