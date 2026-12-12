@@ -611,6 +611,14 @@ const SettingsObjectNewIndex = lazy(() =>
   ),
 );
 
+const SettingsObjectValidationRuleNew = lazy(() =>
+  import('~/pages/settings/data-model/validation-rules/SettingsObjectValidationRuleNew').then(
+    (module) => ({
+      default: module.SettingsObjectValidationRuleNew,
+    }),
+  ),
+);
+
 const SettingsObjectValidationRuleEdit = lazy(() =>
   import('~/pages/settings/data-model/validation-rules/SettingsObjectValidationRuleEdit').then(
     (module) => ({
@@ -916,11 +924,6 @@ const createSettingsRouteElements = ({
         path={SettingsPath.WorkspaceBlocklist}
         element={<SettingsWorkspaceBlocklist />}
       />
-      <Route path={SettingsPath.Billing} element={<SettingsBilling />} />
-      <Route
-        path={SettingsPath.BillingPlans}
-        element={<SettingsBillingPlans />}
-      />
       <Route path={SettingsPath.Usage} element={<SettingsUsage />} />
       <Route
         path={SettingsPath.UsageUserDetail}
@@ -959,6 +962,19 @@ const createSettingsRouteElements = ({
       <Route
         path={SettingsPath.LegalDpaNew}
         element={<SettingsLegalDpaNew />}
+      />
+    </Route>
+    <Route
+      element={
+        <SettingsProtectedRouteWrapper
+          settingsPermission={PermissionFlagType.BILLING}
+        />
+      }
+    >
+      <Route path={SettingsPath.Billing} element={<SettingsBilling />} />
+      <Route
+        path={SettingsPath.BillingPlans}
+        element={<SettingsBillingPlans />}
       />
     </Route>
     <Route
@@ -1057,6 +1073,11 @@ const createSettingsRouteElements = ({
       <Route
         path={SettingsPath.ObjectNewIndex}
         element={<SettingsObjectNewIndex />}
+        handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
+      />
+      <Route
+        path={SettingsPath.ObjectValidationRuleNew}
+        element={<SettingsObjectValidationRuleNew />}
         handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
       />
       <Route

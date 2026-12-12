@@ -34,6 +34,8 @@ import { deleteOneRole } from 'test/integration/metadata/suites/role/utils/delet
 import { findOneRoleByLabel } from 'test/integration/metadata/suites/role/utils/find-one-role-by-label.util';
 import { upsertRowLevelPermissionRules } from 'test/integration/metadata/suites/row-level-permission-predicate/utils/upsert-row-level-permission-rules.util';
 import { updateFeatureFlag } from 'test/integration/metadata/suites/utils/update-feature-flag.util';
+import { findRoleAccessGroupCompactIds } from 'test/integration/permissions/utils/find-role-access-group-compact-ids.util';
+import { restoreWorkspaceAccessGroups } from 'test/integration/permissions/utils/restore-workspace-access-groups.util';
 import { getAppProviderByClassName } from 'test/integration/utils/get-app-provider-by-class-name.util';
 import { resolveWorkspaceMemberAuthContext } from 'test/integration/utils/resolve-workspace-member-auth-context.util';
 import { waitForAllJobsToFinish } from 'test/integration/utils/wait-for-all-jobs-to-finish.util';
@@ -55,10 +57,6 @@ const PROJECT_NAME = 'pathAccessProject';
 const TASK_NAME = 'pathAccessTask';
 const workspaceId = SEED_APPLE_WORKSPACE_ID;
 const SCHEMA = `"${getWorkspaceSchemaName(workspaceId)}"`;
-const PATH_FEATURE_FLAGS = [
-  FeatureFlagKey.IS_RELATED_RECORD_PATHS_ENABLED,
-  FeatureFlagKey.IS_ACCESS_GROUPS_ENABLED,
-];
 
 describe('Record access through related record paths', () => {
   let projectObjectMetadataId: string;
@@ -329,14 +327,6 @@ describe('Record access through related record paths', () => {
   };
 
   beforeAll(async () => {
-    for (const featureFlag of PATH_FEATURE_FLAGS) {
-      await updateFeatureFlag({
-        featureFlag,
-        value: true,
-        expectToFail: false,
-      });
-    }
-
     projectObjectMetadataId = await createObject(PROJECT_NAME);
     taskObjectMetadataId = await createObject(TASK_NAME);
 
@@ -352,20 +342,9 @@ describe('Record access through related record paths', () => {
     });
 
     await createRoleWithProjectRule();
-    await upsertObjectPermissions({
-      expectToFail: false,
-      input: {
-        roleId: (await findOneRoleByLabel({ label: 'Member' })).id,
-        objectPermissions: [
-          {
-            objectMetadataId: taskObjectMetadataId,
-            canReadObjectRecords: false,
-            canUpdateObjectRecords: false,
-            canSoftDeleteObjectRecords: false,
-            canDestroyObjectRecords: false,
-          },
-        ],
-      },
+    await revokeObjectRecordsPermissions({
+      roleId: (await findOneRoleByLabel({ label: 'Member' })).id,
+      objectMetadataId: taskObjectMetadataId,
     });
 
     projectFieldNameOnTask = `${projectTasksField.relation.targetFieldMetadata.name}Id`;
@@ -397,15 +376,10 @@ describe('Record access through related record paths', () => {
       await deleteObject(projectObjectMetadataId);
       await deleteObject(taskObjectMetadataId);
     } finally {
-      for (const featureFlag of PATH_FEATURE_FLAGS) {
-        await updateFeatureFlag({
-          featureFlag,
-          value: false,
-          expectToFail: false,
-        });
-      }
-
-      await global.testDataSource.query(`DELETE FROM ${SCHEMA}."accessGroup"`);
+      await restoreWorkspaceAccessGroups({
+        workspaceId,
+        recomputedObjectNamesSingular: [],
+      });
     }
   });
 
@@ -436,7 +410,7 @@ describe('Record access through related record paths', () => {
   it('should store the groups of the source record on the records related to it', async () => {
     await getAppProviderByClassName<AccessGroupSyncService>(
       'AccessGroupSyncService',
-    ).syncAccessGroups(workspaceId);
+    ).syncAccessGroups({ workspaceId });
 
     for (const objectMetadataId of [
       projectObjectMetadataId,
@@ -450,10 +424,11 @@ describe('Record access through related record paths', () => {
       });
     }
 
-    [{ compactId: projectRuleCompactId }] = await global.testDataSource.query(
-      `SELECT "compactId" FROM ${SCHEMA}."accessGroup" WHERE "roleId" = $1 AND "objectMetadataId" = $2 AND "rowLevelPermissionPredicateGroupId" IS NOT NULL`,
-      [projectRuleRoleId, projectObjectMetadataId],
-    );
+    [projectRuleCompactId] = await findRoleAccessGroupCompactIds({
+      workspaceId,
+      roleId: projectRuleRoleId,
+      objectMetadataId: projectObjectMetadataId,
+    });
 
     expect(await findTaskAccessGroupIds(taskOfProjectId)).toContain(
       projectRuleCompactId,
@@ -681,18 +656,17 @@ describe('Record access through related record paths', () => {
 
   it('should not follow the path from a relation the reader cannot read', async () => {
     const memberRoleId = (await findOneRoleByLabel({ label: 'Member' })).id;
-    const memberProjectCompactIds: number[] = (
-      await global.testDataSource.query(
-        `SELECT "compactId" FROM ${SCHEMA}."accessGroup" WHERE "roleId" = $1 AND "objectMetadataId" = $2`,
-        [memberRoleId, projectObjectMetadataId],
-      )
-    ).map(({ compactId }: { compactId: number }) => compactId);
-
-    expect(memberProjectCompactIds).not.toEqual([]);
 
     await setProjectTasksReadability(false);
 
     try {
+      const memberProjectCompactIds = await findRoleAccessGroupCompactIds({
+        workspaceId,
+        roleId: memberRoleId,
+        objectMetadataId: projectObjectMetadataId,
+      });
+
+      expect(memberProjectCompactIds).not.toEqual([]);
       expect(await canJonyReadTask(taskOfProjectId)).toBe(false);
       expect(await findTaskIdsListedByJony()).toEqual([]);
       expect(
@@ -705,6 +679,97 @@ describe('Record access through related record paths', () => {
     }
 
     expect(await canJonyReadTask(taskOfProjectId)).toBe(true);
+    expect(await findTaskIdsListedByJony()).toEqual([taskOfProjectId]);
+  });
+
+  it('should not follow the path from a relation a rule of the reader cannot read', async () => {
+    const memberRoleId = (await findOneRoleByLabel({ label: 'Member' })).id;
+    const memberObjectPermissions = await global.testDataSource.query(
+      `SELECT "objectMetadataId", "canReadObjectRecords", "canUpdateObjectRecords",
+        "canSoftDeleteObjectRecords", "canDestroyObjectRecords"
+        FROM core."objectPermission" WHERE "roleId" = $1`,
+      [memberRoleId],
+    );
+    const [{ id: nameFieldMetadataId }] = await global.testDataSource.query(
+      `SELECT "id" FROM core."fieldMetadata" WHERE "objectMetadataId" = $1 AND "name" = 'name'`,
+      [projectObjectMetadataId],
+    );
+    const ruleId = v4();
+
+    await revokeObjectRecordsPermissions({
+      roleId: memberRoleId,
+      objectMetadataId: projectObjectMetadataId,
+    });
+    await upsertRowLevelPermissionRules({
+      expectToFail: false,
+      input: {
+        roleId: memberRoleId,
+        objectMetadataId: projectObjectMetadataId,
+        rules: [
+          {
+            canReadRecords: true,
+            predicateGroups: [
+              {
+                id: ruleId,
+                logicalOperator:
+                  RowLevelPermissionPredicateGroupLogicalOperator.AND,
+                predicates: [
+                  {
+                    id: v4(),
+                    fieldMetadataId: nameFieldMetadataId,
+                    operand: RowLevelPermissionPredicateOperand.CONTAINS,
+                    value: 'Readable',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    await waitForAllJobsToFinish();
+
+    try {
+      expect(await findTaskIdsListedByJony()).toEqual([taskOfProjectId]);
+      expect(await canJonyReadTask(taskOfProjectId)).toBe(true);
+
+      await upsertFieldPermissions({
+        expectToFail: false,
+        input: {
+          roleId: memberRoleId,
+          fieldPermissions: [
+            {
+              objectMetadataId: projectObjectMetadataId,
+              fieldMetadataId: projectTasksFieldMetadataId,
+              rowLevelPermissionPredicateGroupId: ruleId,
+              canReadFieldValue: false,
+            },
+          ],
+        },
+      });
+      await waitForAllJobsToFinish();
+
+      expect(await findTaskIdsListedByJony()).toEqual([]);
+      expect(await canJonyReadTask(taskOfProjectId)).toBe(false);
+    } finally {
+      await upsertRowLevelPermissionRules({
+        expectToFail: false,
+        input: {
+          roleId: memberRoleId,
+          objectMetadataId: projectObjectMetadataId,
+          rules: [],
+        },
+      });
+      await upsertObjectPermissions({
+        expectToFail: false,
+        input: {
+          roleId: memberRoleId,
+          objectPermissions: memberObjectPermissions,
+        },
+      });
+      await waitForAllJobsToFinish();
+    }
+
     expect(await findTaskIdsListedByJony()).toEqual([taskOfProjectId]);
   });
 

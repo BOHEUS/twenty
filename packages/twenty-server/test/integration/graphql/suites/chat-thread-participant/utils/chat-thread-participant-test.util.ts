@@ -65,7 +65,7 @@ export const readAssigneeId = async (
 ): Promise<string | null> => {
   const [{ assigneeId }]: { assigneeId: string | null }[] =
     await global.testDataSource.query(
-      `SELECT "assigneeId" FROM ${SCHEMA}."agentChatThread" WHERE id = $1`,
+      `SELECT "assigneeId" FROM ${SCHEMA}."inboxThread" WHERE id = $1`,
       [threadId],
     );
 
@@ -91,6 +91,27 @@ export const addParticipants = ({
     reason: AgentChatInboxDeliveryReason.MENTION,
   });
 
+export const ADD_PARTICIPANTS = parse(
+  `mutation AddParticipants($input: AddAgentChatThreadParticipantsInput!) { addAgentChatThreadParticipants(input: $input) }`,
+);
+
+export const addParticipantsThroughApi = ({
+  threadId,
+  workspaceMemberIds,
+  token = APPLE_JANE_ADMIN_ACCESS_TOKEN,
+}: {
+  threadId: string;
+  workspaceMemberIds: string[];
+  token?: string;
+}) =>
+  makeMetadataApiRequest(
+    {
+      query: ADD_PARTICIPANTS,
+      variables: { input: { threadId, workspaceMemberIds } },
+    },
+    token,
+  );
+
 type Participant = {
   id: string;
   threadId: string;
@@ -100,32 +121,6 @@ type Participant = {
   isSubscribed: boolean;
   lastMentionedAt: string | null;
   mentionsResolvedAt: string | null;
-};
-
-const OPEN_THREADS_SUMMARY = parse(
-  `query OpenThreadsSummary { agentChatOpenThreadsSummary { openThreadCount unreadOpenThreadCount needsInputThreadCount hasUnreadOpenThread hasUnreadMentionThread hasUnreadAssignedThread } }`,
-);
-
-type OpenThreadsSummary = {
-  openThreadCount: number;
-  unreadOpenThreadCount: number;
-  needsInputThreadCount: number;
-  hasUnreadOpenThread: boolean;
-  hasUnreadMentionThread: boolean;
-  hasUnreadAssignedThread: boolean;
-};
-
-export const findOpenThreadsSummary = async (
-  token: string = APPLE_JONY_MEMBER_ACCESS_TOKEN,
-): Promise<OpenThreadsSummary> => {
-  const response = await makeMetadataApiRequest(
-    { query: OPEN_THREADS_SUMMARY },
-    token,
-  );
-
-  expect(response.body.errors).toBeUndefined();
-
-  return response.body.data.agentChatOpenThreadsSummary;
 };
 
 export const runInboxAction = (
@@ -151,8 +146,8 @@ export const findThreadParticipants = async (
 ): Promise<(Participant & { workspaceMemberId: string })[] | undefined> => {
   const response = await makeGraphqlApiRequest(
     findManyOperationFactory({
-      objectMetadataSingularName: 'agentChatThread',
-      objectMetadataPluralName: 'agentChatThreads',
+      objectMetadataSingularName: 'inboxThread',
+      objectMetadataPluralName: 'inboxThreads',
       gqlFields: `id participants { edges { node { ${PARTICIPANT_FIELDS} workspaceMemberId } } }`,
       filter: { id: { eq: threadId } },
     }),
@@ -161,7 +156,7 @@ export const findThreadParticipants = async (
 
   expect(response.body.errors).toBeUndefined();
 
-  const [thread] = response.body.data.agentChatThreads.edges;
+  const [thread] = response.body.data.inboxThreads.edges;
 
   return thread?.node.participants.edges.map(
     ({ node }: { node: Participant & { workspaceMemberId: string } }) => node,
@@ -190,7 +185,7 @@ export const readThreadActivity = async (threadId: string) => {
     writerWorkspaceMemberIds: string[] | null;
   }[] = await global.testDataSource.query(
     `SELECT "lastActivityAt", "lastMessageText", "lastMessageSenderWorkspaceMemberId", "writerWorkspaceMemberIds"
-     FROM ${SCHEMA}."agentChatThread" WHERE id = $1`,
+     FROM ${SCHEMA}."inboxThread" WHERE id = $1`,
     [threadId],
   );
 
@@ -229,7 +224,7 @@ export const findParticipantEvents = (
     .map(([batchEvent]) => batchEvent)
     .filter(
       (batchEvent) =>
-        batchEvent?.objectMetadataNameSingular === 'agentChatThreadParticipant',
+        batchEvent?.objectMetadataNameSingular === 'inboxThreadParticipant',
     )
     .flatMap((batchEvent) =>
       (
@@ -251,8 +246,8 @@ export const listParticipantRecordIds = async (
 ): Promise<string[]> => {
   const response = await makeGraphqlApiRequest(
     findManyOperationFactory({
-      objectMetadataSingularName: 'agentChatThreadParticipant',
-      objectMetadataPluralName: 'agentChatThreadParticipants',
+      objectMetadataSingularName: 'inboxThreadParticipant',
+      objectMetadataPluralName: 'inboxThreadParticipants',
       gqlFields: 'id',
       first: 200,
     }),
@@ -261,7 +256,7 @@ export const listParticipantRecordIds = async (
 
   expect(response.body.errors).toBeUndefined();
 
-  return response.body.data.agentChatThreadParticipants.edges.map(
+  return response.body.data.inboxThreadParticipants.edges.map(
     ({ node }: { node: { id: string } }) => node.id,
   );
 };
