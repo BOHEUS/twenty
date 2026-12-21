@@ -2,22 +2,31 @@ import { calendarDayRecordIdsComponentFamilySelector } from '@/object-record/rec
 import { recordIndexCalendarFieldMetadataIdComponentState } from '@/object-record/record-index/states/recordIndexCalendarFieldMetadataIdComponentState';
 import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
 import { NO_RECORD_GROUP_FAMILY_KEY } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
+import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { createStore } from 'jotai';
 import { Temporal } from 'temporal-polyfill';
-import { FieldMetadataType } from '~/generated-metadata/graphql';
+import {
+  FieldMetadataType,
+  ViewSortDirection,
+} from '~/generated-metadata/graphql';
 import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
 import { setTestObjectMetadataItemsInMetadataStore } from '~/testing/utils/setTestObjectMetadataItemsInMetadataStore';
 
 const instanceId = 'calendar-test';
 
+const companyObjectMetadataItem = getTestEnrichedObjectMetadataItemsMock().find(
+  (object) => object.nameSingular === 'company',
+)!;
+
+const getCompanyField = (fieldName: string) =>
+  companyObjectMetadataItem.fields.find((field) => field.name === fieldName)!;
+
 const createCalendarStore = (fieldType: FieldMetadataType) => {
   const store = createStore();
-  const objectMetadataItem = getTestEnrichedObjectMetadataItemsMock().find(
-    (object) => object.nameSingular === 'company',
-  )!;
+  const objectMetadataItem = companyObjectMetadataItem;
   const calendarField = {
-    ...objectMetadataItem.fields.find((field) => field.name === 'createdAt')!,
+    ...getCompanyField('createdAt'),
     type: fieldType,
   };
   setTestObjectMetadataItemsInMetadataStore(store, [
@@ -33,6 +42,25 @@ const createCalendarStore = (fieldType: FieldMetadataType) => {
     calendarField.id,
   );
   return store;
+};
+
+const setRecords = (
+  store: ReturnType<typeof createStore>,
+  records: { id: string; [fieldName: string]: unknown }[],
+) => {
+  for (const record of records) {
+    store.set(recordStoreFamilyState.atomFamily(record.id), {
+      ...record,
+      __typename: 'Company',
+    });
+  }
+  store.set(
+    recordIndexRecordIdsByGroupComponentFamilyState.atomFamily({
+      instanceId,
+      familyKey: NO_RECORD_GROUP_FAMILY_KEY,
+    }),
+    records.map((record) => record.id),
+  );
 };
 
 const getRecordIds = (store: ReturnType<typeof createStore>, day: string) =>
@@ -67,7 +95,7 @@ describe('calendarDayRecordIdsComponentFamilySelector', () => {
     expect(getRecordIds(store, '2026-07-16')).toEqual([]);
   });
 
-  it('groups DateTime records by the user day, not UTC or hour, and keeps card order', () => {
+  it('groups DateTime records by the user day, not UTC or hour', () => {
     const store = createCalendarStore(FieldMetadataType.DATE_TIME);
     const records = [
       { id: 'early', createdAt: '2026-07-15T08:00:00Z', position: 2 },
@@ -89,7 +117,39 @@ describe('calendarDayRecordIdsComponentFamilySelector', () => {
       records.map((record) => record.id),
     );
 
-    expect(getRecordIds(store, '2026-07-15')).toEqual(['late', 'early']);
+    expect(getRecordIds(store, '2026-07-15')).toEqual(['early', 'late']);
     expect(getRecordIds(store, '2026-07-16')).toEqual(['next-day']);
+  });
+
+  it('orders a day by time, then position, when the view has no sort', () => {
+    const store = createCalendarStore(FieldMetadataType.DATE_TIME);
+    setRecords(store, [
+      { id: 'afternoon', createdAt: '2026-07-15T22:00:00Z', position: 1 },
+      { id: 'morning-second', createdAt: '2026-07-15T17:00:00Z', position: 3 },
+      { id: 'morning-first', createdAt: '2026-07-15T17:00:00Z', position: 2 },
+    ]);
+
+    expect(getRecordIds(store, '2026-07-15')).toEqual([
+      'morning-first',
+      'morning-second',
+      'afternoon',
+    ]);
+  });
+
+  it('orders a day by the view sort when there is one', () => {
+    const store = createCalendarStore(FieldMetadataType.DATE_TIME);
+    setRecords(store, [
+      { id: 'morning', createdAt: '2026-07-15T17:00:00Z', employees: 10 },
+      { id: 'afternoon', createdAt: '2026-07-15T22:00:00Z', employees: 50 },
+    ]);
+    store.set(currentRecordSortsComponentState.atomFamily({ instanceId }), [
+      {
+        id: 'sort-id',
+        fieldMetadataId: getCompanyField('employees').id,
+        direction: ViewSortDirection.DESC,
+      },
+    ]);
+
+    expect(getRecordIds(store, '2026-07-15')).toEqual(['afternoon', 'morning']);
   });
 });

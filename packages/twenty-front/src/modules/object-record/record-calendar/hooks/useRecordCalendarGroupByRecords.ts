@@ -1,10 +1,10 @@
 import { useAtomComponentStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomComponentStateValue';
 import { useApolloCoreClient } from '@/object-metadata/hooks/useApolloCoreClient';
-import { hasObjectMetadataItemPositionField } from '@/object-metadata/utils/hasObjectMetadataItemPositionField';
 import { getRecordsFromRecordConnection } from '@/object-record/cache/utils/getRecordsFromRecordConnection';
 import { type RecordGqlConnectionEdgesRequired } from '@/object-record/graphql/types/RecordGqlConnectionEdgesRequired';
 import { useGroupByRecordsQuery } from '@/object-record/hooks/useGroupByRecordsQuery';
 import { useRecordCalendarContextOrThrow } from '@/object-record/record-calendar/contexts/RecordCalendarContext';
+import { useRecordCalendarOrderBy } from '@/object-record/record-calendar/hooks/useRecordCalendarOrderBy';
 import { useRecordCalendarQueryDateRangeFilter } from '@/object-record/record-calendar/hooks/useRecordCalendarQueryDateRangeFilter';
 import { useRelevantRecordsGqlFields } from '@/object-record/record-field/hooks/useRelevantRecordsGqlFields';
 import { recordIndexCalendarFieldMetadataIdComponentState } from '@/object-record/record-index/states/recordIndexCalendarFieldMetadataIdComponentState';
@@ -14,10 +14,7 @@ import { useUserTimezone } from '@/ui/input/components/internal/date/hooks/useUs
 import { useQuery } from '@apollo/client/react';
 import { useMemo } from 'react';
 import { type Temporal } from 'temporal-polyfill';
-import {
-  ObjectRecordGroupByDateGranularity,
-  type RecordGqlOperationOrderBy,
-} from 'twenty-shared/types';
+import { ObjectRecordGroupByDateGranularity } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 type CalendarGroupByResult = RecordGqlConnectionEdgesRequired & {
@@ -57,15 +54,7 @@ export const useRecordCalendarGroupByRecords = (
         }),
       ];
 
-  const orderByForRecords: RecordGqlOperationOrderBy | undefined =
-    !objectMetadataItem.isRemote &&
-    hasObjectMetadataItemPositionField(objectMetadataItem)
-      ? [
-          {
-            position: 'AscNullsFirst',
-          },
-        ]
-      : undefined;
+  const orderByForRecords = useRecordCalendarOrderBy();
 
   const { groupByRecordsQuery } = useGroupByRecordsQuery({
     objectNameSingular: objectMetadataItem.nameSingular,

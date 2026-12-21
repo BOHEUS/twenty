@@ -1,16 +1,18 @@
+import { sortByRecordGqlOrderBy } from '@/apollo/optimistic-effect/utils/sortByRecordGqlOrderBy';
 import { objectMetadataItemsSelector } from '@/object-metadata/states/objectMetadataItemsSelector';
-import { hasObjectMetadataItemPositionField } from '@/object-metadata/utils/hasObjectMetadataItemPositionField';
 
 import { RecordCalendarComponentInstanceContext } from '@/object-record/record-calendar/states/contexts/RecordCalendarComponentInstanceContext';
 import { recordIndexCalendarFieldMetadataIdComponentState } from '@/object-record/record-index/states/recordIndexCalendarFieldMetadataIdComponentState';
+import { getRecordCalendarOrderBy } from '@/object-record/record-calendar/utils/getRecordCalendarOrderBy';
 import { recordIndexRecordIdsByGroupComponentFamilyState } from '@/object-record/record-index/states/recordIndexRecordIdsByGroupComponentFamilyState';
 import { NO_RECORD_GROUP_FAMILY_KEY } from '@/object-record/record-index/states/selectors/recordIndexAllRecordIdsComponentSelector';
+import { currentRecordSortsComponentState } from '@/object-record/record-sort/states/currentRecordSortsComponentState';
 import { recordStoreFamilyState } from '@/object-record/record-store/states/recordStoreFamilyState';
 import { createAtomComponentFamilySelector } from '@/ui/utilities/state/jotai/utils/createAtomComponentFamilySelector';
 import { isNonEmptyString } from '@sniptt/guards';
 
 import { Temporal } from 'temporal-polyfill';
-import { isDefined, isSamePlainDate } from 'twenty-shared/utils';
+import { isDefined, isPlainObject, isSamePlainDate } from 'twenty-shared/utils';
 import { FieldMetadataType } from '~/generated-metadata/graphql';
 
 export const calendarDayRecordIdsComponentFamilySelector =
@@ -78,31 +80,23 @@ export const calendarDayRecordIdsComponentFamilySelector =
           }
         });
 
-        if (
-          !objectMetadataItem.isRemote &&
-          hasObjectMetadataItemPositionField(objectMetadataItem)
-        ) {
-          return recordIds.sort((a, b) => {
-            const recordA = get(recordStoreFamilyState, a);
-            const recordB = get(recordStoreFamilyState, b);
-
-            const positionA = recordA?.position;
-            const positionB = recordB?.position;
-
-            if (!isDefined(positionA) && !isDefined(positionB)) {
-              return 0;
-            }
-            if (!isDefined(positionA)) {
-              return -1;
-            }
-            if (!isDefined(positionB)) {
-              return 1;
-            }
-
-            return positionA - positionB;
-          });
-        }
-
-        return recordIds;
+        // The group-by cache does not keep its order through optimistic updates
+        return sortByRecordGqlOrderBy({
+          items: recordIds,
+          orderBy: getRecordCalendarOrderBy({
+            objectMetadataItem,
+            objectMetadataItems,
+            calendarFieldMetadataItem: fieldMetadataItem,
+            recordSorts: get(currentRecordSortsComponentState, { instanceId }),
+          }),
+          readFieldValue: (recordId, fieldPath) =>
+            fieldPath.reduce<unknown>(
+              (value, fieldName) =>
+                isPlainObject(value) ? value[fieldName] : undefined,
+              get(recordStoreFamilyState, recordId),
+            ),
+          objectMetadataItem,
+          objectMetadataItems,
+        });
       },
   });
