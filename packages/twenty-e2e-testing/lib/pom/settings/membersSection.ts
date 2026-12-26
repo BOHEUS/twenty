@@ -1,10 +1,15 @@
 import { Locator, Page } from '@playwright/test';
 
 export class MembersSection {
-  private readonly inviteTab: Locator;
-  private readonly inviteMembersField: Locator;
-  private readonly inviteMembersButton: Locator;
-  private readonly inviteLinkButton: Locator;
+  readonly inviteTab: Locator;
+  readonly inviteMembersField: Locator;
+  readonly inviteMembersButton: Locator;
+  readonly inviteLinkButton: Locator;
+  readonly teamTab: Locator;
+  readonly rolesTab: Locator;
+  readonly searchMemberField: Locator;
+  readonly defaultRoleSelect: Locator;
+  readonly addApprovedAccessDomainLink: Locator;
 
   constructor(public readonly page: Page) {
     this.page = page;
@@ -12,8 +17,25 @@ export class MembersSection {
     this.inviteMembersField = page.getByPlaceholder(
       'tim@apple.com, jony.ive@apple',
     );
-    this.inviteMembersButton = page.getByRole('button', { name: 'Invite' });
+    this.inviteMembersButton = page.getByRole('button', {
+      name: 'Invite',
+      exact: true,
+    });
     this.inviteLinkButton = page.getByRole('button', { name: 'Copy link' });
+    this.teamTab = page.getByTestId('tab-team');
+    this.rolesTab = page.getByTestId('tab-roles');
+    this.searchMemberField = page.getByRole('textbox', {
+      name: 'Search by name, email or role...',
+      exact: true,
+    });
+    this.defaultRoleSelect = page.getByRole('button', {
+      name: 'Default role',
+      exact: true,
+    });
+    this.addApprovedAccessDomainLink = page.getByRole('link', {
+      name: 'Add Approved Access Domain',
+      exact: true,
+    });
   }
 
   async goToInviteTab() {
@@ -32,25 +54,32 @@ export class MembersSection {
     await this.inviteMembersButton.click();
   }
 
-  async deleteMember(email: string) {
-    await this.page
-      .locator(`//div[contains(., '${email}')]/../../div[last()]/div/button`)
-      .click();
-  }
-
   async deleteInviteEmail(email: string) {
-    await this.page
-      .locator(
-        `//div[contains(., '${email}')]/../../div[last()]/div/button[first()]`,
-      )
+    await this.getInvitationRow(email)
+      .getByRole('button', { name: 'Remove invitation', exact: true })
       .click();
   }
 
   async refreshInviteEmail(email: string) {
-    await this.page
-      .locator(
-        `//div[contains(., '${email}')]/../../div[last()]/div/button[last()]`,
-      )
+    await this.getInvitationRow(email)
+      .getByRole('button', { name: 'Resend invitation', exact: true })
       .click();
+  }
+
+  getMember(email: string) {
+    return this.page.getByText(email, { exact: true });
+  }
+
+  private getInvitationRow(email: string) {
+    return this.page
+      .locator('div')
+      .filter({ has: this.page.getByText(email, { exact: true }) })
+      .filter({
+        has: this.page.getByRole('button', {
+          name: 'Remove invitation',
+          exact: true,
+        }),
+      })
+      .last();
   }
 }

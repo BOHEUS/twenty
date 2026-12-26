@@ -1,11 +1,14 @@
 import { Locator, Page } from '@playwright/test';
 
 export class ProfileSection {
-  private readonly firstNameField: Locator;
-  private readonly lastNameField: Locator;
-  private readonly emailField: Locator;
-  private readonly passwordLinkButton: Locator;
-  private readonly deleteAccountButton: Locator;
+  readonly firstNameField: Locator;
+  readonly lastNameField: Locator;
+  readonly emailField: Locator;
+  readonly passwordLinkButton: Locator;
+  readonly deleteAccountButton: Locator;
+  readonly twoFactorAuthenticationLink: Locator;
+  readonly logOutOtherDevicesButton: Locator;
+  readonly leaveWorkspaceButton: Locator;
 
   constructor(public readonly page: Page) {
     this.page = page;
@@ -17,6 +20,17 @@ export class ProfileSection {
     });
     this.deleteAccountButton = page.getByRole('button', {
       name: 'Delete account',
+    });
+    this.twoFactorAuthenticationLink = page.getByRole('link', {
+      name: /^Authenticator App/,
+    });
+    this.logOutOtherDevicesButton = page.getByRole('button', {
+      name: 'Log out all other devices',
+      exact: true,
+    });
+    this.leaveWorkspaceButton = page.getByRole('button', {
+      name: 'Leave workspace',
+      exact: true,
     });
   }
 
@@ -31,7 +45,7 @@ export class ProfileSection {
   }
 
   async getEmail() {
-    await this.emailField.textContent();
+    return this.emailField.inputValue();
   }
 
   async sendPasswordSetOrChangeEmail() {

@@ -1,37 +1,30 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export class LoginPage {
-  private readonly loginWithGoogleButton: Locator;
-  private readonly loginWithEmailButton: Locator;
-  private readonly termsOfServiceLink: Locator;
-  private readonly privacyPolicyLink: Locator;
-  private readonly emailField: Locator;
-  private readonly continueButton: Locator;
-  private readonly forgotPasswordButton: Locator;
-  private readonly passwordField: Locator;
-  private readonly revealPasswordButton: Locator;
+  readonly loginWithGoogleButton: Locator;
+  readonly loginWithEmailButton: Locator;
+  readonly termsOfServiceLink: Locator;
+  readonly privacyPolicyLink: Locator;
+  readonly emailField: Locator;
+  readonly continueButton: Locator;
+  readonly forgotPasswordButton: Locator;
+  readonly passwordField: Locator;
+  readonly revealPasswordButton: Locator;
   readonly signInButton: Locator;
-  private readonly signUpButton: Locator;
-  private readonly previewImageButton: Locator;
-  private readonly uploadImageButton: Locator;
-  private readonly deleteImageButton: Locator;
-  private readonly workspaceNameField: Locator;
-  private readonly subdomainField: Locator;
-  private readonly createWorkspaceButton: Locator;
-  private readonly skipOnboardingStepButton: Locator;
-  private readonly skipOnboardingStepAnywayButton: Locator;
-  private readonly firstNameField: Locator;
-  private readonly lastNameField: Locator;
-  private readonly syncEverythingWithGoogleRadio: Locator;
-  private readonly syncSubjectAndMetadataWithGoogleRadio: Locator;
-  private readonly syncMetadataWithGoogleRadio: Locator;
-  private readonly syncWithGoogleButton: Locator;
-  private readonly noSyncButton: Locator;
-  private readonly inviteLinkField1: Locator;
-  private readonly inviteLinkField2: Locator;
-  private readonly inviteLinkField3: Locator;
-  private readonly copyInviteLink: Locator;
-  private readonly finishButton: Locator;
+  readonly signUpButton: Locator;
+  readonly uploadImageButton: Locator;
+  readonly deleteImageButton: Locator;
+  readonly workspaceNameField: Locator;
+  readonly subdomainField: Locator;
+  readonly createWorkspaceButton: Locator;
+  readonly skipOnboardingStepButton: Locator;
+  readonly skipOnboardingStepAnywayButton: Locator;
+  readonly firstNameField: Locator;
+  readonly lastNameField: Locator;
+  readonly continueWithMicrosoftButton: Locator;
+  readonly jobTitleField: Locator;
+  readonly inviteTeamButton: Locator;
+  readonly logOutButton: Locator;
 
   constructor(public readonly page: Page) {
     this.page = page;
@@ -54,7 +47,6 @@ export class LoginPage {
     this.revealPasswordButton = page.getByTestId('reveal-password-button');
     this.signInButton = page.getByRole('button', { name: 'Sign in' });
     this.signUpButton = page.getByRole('button', { name: 'Sign up' });
-    this.previewImageButton = page.locator('.css-1qzw107'); // TODO: fix
     this.uploadImageButton = page.getByRole('button', { name: 'Upload' });
     this.deleteImageButton = page.getByRole('button', { name: 'Remove' });
     this.workspaceNameField = page.getByLabel('Name', { exact: true });
@@ -71,24 +63,22 @@ export class LoginPage {
     );
     this.firstNameField = page.getByLabel('First Name', { exact: true });
     this.lastNameField = page.getByLabel('Last name', { exact: true });
-    this.syncEverythingWithGoogleRadio = page.locator(
-      'input[value="SHARE_EVERYTHING"]',
-    );
-    this.syncSubjectAndMetadataWithGoogleRadio = page.locator(
-      'input[value="SUBJECT"]',
-    );
-    this.syncMetadataWithGoogleRadio = page.locator('input[value="METADATA"]');
-    this.syncWithGoogleButton = page.getByRole('button', {
-      name: 'Sync with Google',
+    this.continueWithMicrosoftButton = page.getByRole('button', {
+      name: 'Continue with Microsoft',
+      exact: true,
     });
-    this.noSyncButton = page.getByText('Continue without sync');
-    this.inviteLinkField1 = page.getByPlaceholder('tim@apple.dev');
-    this.inviteLinkField2 = page.getByPlaceholder('craig@apple.dev');
-    this.inviteLinkField3 = page.getByPlaceholder('mike@apple.dev');
-    this.copyInviteLink = page.getByRole('button', {
-      name: 'Copy invitation link',
+    this.jobTitleField = page.getByRole('textbox', {
+      name: 'Job Title',
+      exact: true,
     });
-    this.finishButton = page.getByRole('button', { name: 'Finish' });
+    this.inviteTeamButton = page.getByRole('button', {
+      name: 'Invite',
+      exact: true,
+    });
+    this.logOutButton = page.getByRole('button', {
+      name: 'Log out',
+      exact: true,
+    });
   }
 
   async loginWithGoogle() {
@@ -145,10 +135,6 @@ export class LoginPage {
     await this.revealPasswordButton.click();
   }
 
-  async previewImage() {
-    await this.previewImageButton.click();
-  }
-
   async clickUploadImage() {
     await this.uploadImageButton.click();
   }
@@ -187,43 +173,14 @@ export class LoginPage {
     await this.lastNameField.fill(lastName);
   }
 
-  async clickSyncEverythingWithGoogleRadio() {
-    await this.syncEverythingWithGoogleRadio.click();
+  getTeammateEmailField(position: number) {
+    return this.page.getByRole('textbox', {
+      name: `Teammate's email ${position}`,
+      exact: true,
+    });
   }
 
-  async clickSyncSubjectAndMetadataWithGoogleRadio() {
-    await this.syncSubjectAndMetadataWithGoogleRadio.click();
-  }
-
-  async clickSyncMetadataWithGoogleRadio() {
-    await this.syncMetadataWithGoogleRadio.click();
-  }
-
-  async clickSyncWithGoogleButton() {
-    await this.syncWithGoogleButton.click();
-  }
-
-  async noSyncWithGoogle() {
-    await this.noSyncButton.click();
-  }
-
-  async typeInviteLink1(email: string) {
-    await this.inviteLinkField1.fill(email);
-  }
-
-  async typeInviteLink2(email: string) {
-    await this.inviteLinkField2.fill(email);
-  }
-
-  async typeInviteLink3(email: string) {
-    await this.inviteLinkField3.fill(email);
-  }
-
-  async clickCopyInviteLink() {
-    await this.copyInviteLink.click();
-  }
-
-  async clickFinishButton() {
-    await this.finishButton.click();
+  getWorkspaceLink(workspaceName: string) {
+    return this.page.getByRole('link').filter({ hasText: workspaceName });
   }
 }

@@ -1,14 +1,14 @@
 import { Locator, Page } from '@playwright/test';
 
 export class ConfirmationModal {
-  private readonly input: Locator;
-  private readonly cancelButton: Locator;
-  private readonly confirmButton: Locator;
+  readonly input: Locator;
+  readonly cancelButton: Locator;
+  readonly confirmButton: Locator;
 
   constructor(public readonly page: Page) {
     this.page = page;
     this.input = page.getByTestId('confirmation-modal-input');
-    this.cancelButton = page.getByRole('button', { name: 'Cancel' });
+    this.cancelButton = page.getByTestId('confirmation-modal-cancel-button');
     this.confirmButton = page.getByTestId('confirmation-modal-confirm-button');
   }
 
@@ -27,7 +27,7 @@ export class ConfirmationModal {
   }
 
   async clickCancelButton() {
-    await this.page.getByRole('button', { name: 'Cancel' }).click();
+    await this.cancelButton.click();
   }
 
   async clickConfirmButton() {
