@@ -52,6 +52,14 @@ export const DOCUMENTATION_PATHS = {
     '/developers/extend/apps/getting-started/scaffolding',
   DEVELOPERS_EXTEND_APPS_GETTING_STARTED_TROUBLESHOOTING:
     '/developers/extend/apps/getting-started/troubleshooting',
+  DEVELOPERS_EXTEND_APPS_GUIDES_CHECKLIST:
+    '/developers/extend/apps/guides/checklist',
+  DEVELOPERS_EXTEND_APPS_GUIDES_DESIGNING_YOUR_APP:
+    '/developers/extend/apps/guides/designing-your-app',
+  DEVELOPERS_EXTEND_APPS_GUIDES_LOGIC_AND_PERFORMANCE:
+    '/developers/extend/apps/guides/logic-and-performance',
+  DEVELOPERS_EXTEND_APPS_GUIDES_USER_INTERFACE:
+    '/developers/extend/apps/guides/user-interface',
   DEVELOPERS_EXTEND_APPS_LAYOUT_COMMAND_MENU_ITEMS:
     '/developers/extend/apps/layout/command-menu-items',
   DEVELOPERS_EXTEND_APPS_LAYOUT_FRONT_COMPONENTS:
@@ -173,9 +181,11 @@ export const DOCUMENTATION_PATHS = {
   UI_COMPONENTS_FEEDBACK_APPROVAL_CARD: '/ui/components/feedback/approval-card',
   UI_COMPONENTS_FEEDBACK_CALLOUT: '/ui/components/feedback/callout',
   UI_COMPONENTS_FEEDBACK_INLINE_BANNER: '/ui/components/feedback/inline-banner',
+  UI_COMPONENTS_FEEDBACK_SKELETON_LINE: '/ui/components/feedback/skeleton-line',
   UI_COMPONENTS_FEEDBACK_TOAST: '/ui/components/feedback/toast',
   UI_COMPONENTS_INPUT_COUNTRY_SELECT: '/ui/components/input/country-select',
   UI_COMPONENTS_INPUT_CURRENCY_PICKER: '/ui/components/input/currency-picker',
+  UI_COMPONENTS_INPUT_FILTER_CHIP: '/ui/components/input/filter-chip',
   UI_COMPONENTS_INPUT_FORM_FIELD_ROW: '/ui/components/input/form-field-row',
   UI_COMPONENTS_INPUT_ICON_BUTTON: '/ui/components/input/icon-button',
   UI_COMPONENTS_INPUT_IMAGE_INPUT: '/ui/components/input/image-input',
@@ -190,6 +200,9 @@ export const DOCUMENTATION_PATHS = {
   UI_COMPONENTS_INPUT_SEARCH_INPUT: '/ui/components/input/search-input',
   UI_COMPONENTS_INPUT_SEGMENTED_CONTROL:
     '/ui/components/input/segmented-control',
+  UI_COMPONENTS_INPUT_SELECT_INPUT: '/ui/components/input/select-input',
+  UI_COMPONENTS_INPUT_TEXT_AREA: '/ui/components/input/text-area',
+  UI_COMPONENTS_INPUT_TEXT_INPUT: '/ui/components/input/text-input',
   UI_COMPONENTS_LAYOUT_ANIMATED_ICON_CROSSFADE:
     '/ui/components/layout/animated-icon-crossfade',
   UI_COMPONENTS_LAYOUT_OVERFLOWING_LIST:
@@ -348,6 +361,8 @@ export const DOCUMENTATION_PATHS = {
   USER_GUIDE_DATA_MIGRATION_OVERVIEW: '/user-guide/data-migration/overview',
   USER_GUIDE_DATA_MODEL_CAPABILITIES_FIELDS:
     '/user-guide/data-model/capabilities/fields',
+  USER_GUIDE_DATA_MODEL_CAPABILITIES_FORMULA_FIELDS:
+    '/user-guide/data-model/capabilities/formula-fields',
   USER_GUIDE_DATA_MODEL_CAPABILITIES_OBJECTS:
     '/user-guide/data-model/capabilities/objects',
   USER_GUIDE_DATA_MODEL_CAPABILITIES_RELATION_FIELDS:

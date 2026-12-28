@@ -1,10 +1,10 @@
 import { Test } from '@nestjs/testing';
 
-import { AgentChatCancelSubscriberService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-cancel-subscriber.service';
-import { AgentChatEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-event-publisher.service';
-import { AgentChatStreamHeartbeatService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-heartbeat.service';
-import { AgentChatStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-recovery.service';
-import { AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
+import { InboxCancelSubscriberService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-cancel-subscriber.service';
+import { InboxEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-event-publisher.service';
+import { InboxStreamHeartbeatService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-stream-heartbeat.service';
+import { InboxStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-stream-recovery.service';
+import { InboxThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread.service';
 import { AgentTurnStreamService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-turn-stream.service';
 import { InboxThreadLastMessageTextService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-last-message-text.service';
 import { AgentTurnStatus } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-turn-status.enum';
@@ -24,22 +24,22 @@ const buildService = async ({
     providers: [
       AgentTurnStreamService,
       {
-        provide: getAgentHistoryRepositoryToken('agentChatThread'),
+        provide: getAgentHistoryRepositoryToken('inboxThread'),
         useValue: {},
       },
       {
-        provide: AgentChatEventPublisherService,
+        provide: InboxEventPublisherService,
         useValue: eventPublisherService,
       },
-      { provide: AgentChatCancelSubscriberService, useValue: {} },
-      { provide: AgentChatStreamHeartbeatService, useValue: {} },
-      { provide: AgentChatStreamRecoveryService, useValue: {} },
+      { provide: InboxCancelSubscriberService, useValue: {} },
+      { provide: InboxStreamHeartbeatService, useValue: {} },
+      { provide: InboxStreamRecoveryService, useValue: {} },
       { provide: AgentConversationWriterService, useValue: {} },
       {
         provide: AgentTurnRecorderService,
         useValue: { finish, recordUsage: jest.fn() },
       },
-      { provide: AgentChatThreadService, useValue: {} },
+      { provide: InboxThreadService, useValue: {} },
       { provide: InboxThreadLastMessageTextService, useValue: {} },
     ],
   }).compile();
@@ -109,11 +109,11 @@ const streamPartsWithoutClaim = ({
             controller.close();
           },
         }),
+        canEndWithToolsOnly,
       },
     }),
     completeTurn: async () => ({ modelId: 'model-id', stopReason: null }),
     isBackgroundRun,
-    canEndWithToolsOnly,
   });
 
 const expectFailureRecordedOnce = (finish: jest.Mock) => {
@@ -164,7 +164,6 @@ describe('AgentTurnStreamService streamTurn without a claim', () => {
 describe('AgentTurnStreamService streamTurn of a followed run', () => {
   const buildPublisher = () => ({
     publish: jest.fn().mockResolvedValue(undefined),
-    resetStreamState: jest.fn().mockResolvedValue(undefined),
   });
 
   it('publishes nothing when no one follows the run', async () => {
@@ -215,7 +214,6 @@ describe('AgentTurnStreamService streamTurn of a followed run', () => {
           throw new Error('Redis unavailable');
         }
       }),
-      resetStreamState: jest.fn().mockResolvedValue(undefined),
     };
 
     await expect(

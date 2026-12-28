@@ -1,9 +1,9 @@
+import { ItemPermissionFlag } from 'twenty-shared/constants';
 import { UseFilters, UseGuards, UsePipes } from '@nestjs/common';
 import { Args, Mutation, Query } from '@nestjs/graphql';
 
 import { msg } from '@lingui/core/macro';
 import graphqlTypeJson from 'graphql-type-json';
-import { PermissionFlagType } from 'twenty-shared/constants';
 import { FeatureFlagKey } from 'twenty-shared/types';
 import { isDefined, isPlainObject } from 'twenty-shared/utils';
 
@@ -19,7 +19,7 @@ import { TestMcpToolStepDTO } from 'src/engine/core-modules/workflow/dtos/test-m
 import { TestWorkflowCodeStepInput } from 'src/engine/core-modules/workflow/dtos/test-workflow-code-step.input';
 import { SubmitFormStepInput } from 'src/engine/core-modules/workflow/dtos/submit-form-step.input';
 import { UpdateWorkflowRunStepInput } from 'src/engine/core-modules/workflow/dtos/update-workflow-run-step.input';
-import { WorkflowActionDTO } from 'src/engine/core-modules/workflow/dtos/workflow-action.dto';
+import { WorkflowStepDTO } from 'src/engine/core-modules/workflow/dtos/workflow-step.dto';
 import { WorkflowVersionValidationGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-version-validation-graphql-api-exception.filter';
 import { WorkflowVersionStepGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-version-step-graphql-api-exception.filter';
 import { type FlatApplication } from 'src/engine/core-modules/application/types/flat-application.type';
@@ -37,6 +37,8 @@ import { findFlatEntityByIdInFlatEntityMaps } from 'src/engine/metadata-modules/
 import { LogicFunctionExecutionResultDTO } from 'src/engine/metadata-modules/logic-function/dtos/logic-function-execution-result.dto';
 import { fromLogicFunctionExecuteResultToDTO } from 'src/engine/metadata-modules/logic-function/utils/from-logic-function-execute-result-to-dto.util';
 import { PermissionsGraphqlApiExceptionFilter } from 'src/engine/permissions/utils/permissions-graphql-api-exception.filter';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
+import { AuthContext } from 'src/engine/decorators/auth/auth-context.decorator';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import {
   WorkflowVersionStepException,
@@ -48,22 +50,23 @@ import { canUpdateWorkflowRunStep } from 'src/modules/workflow/workflow-runner/u
 import { WorkflowRunWorkspaceService } from 'src/modules/workflow/workflow-runner/workflow-run/workflow-run.workspace-service';
 import { WorkflowRunnerWorkspaceService } from 'src/modules/workflow/workflow-runner/workspace-services/workflow-runner.workspace-service';
 import { AuthGraphqlApiExceptionFilter } from 'src/engine/core-modules/auth/filters/auth-graphql-api-exception.filter';
+import { WORKFLOW_VERSION_STEP_AUTH_PRINCIPALS } from 'src/engine/core-modules/workflow/constants/workflow-version-step-auth-principals.constant';
 import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
 import { type AccessPolicy } from 'src/engine/guards/types/access-policy.type';
 
-const WORKFLOW_VERSION_STEP_ACCESS_POLICY: AccessPolicy = {
-  authPrincipals: {
-    userSession: {
-      standard: true,
-      impersonated: true,
-      playground: true,
-      workspaceAgnostic: false,
-    },
-    apiKey: false,
-    oauthClient: { withUser: true, withoutUser: false },
-    application: { withUser: true, withoutUser: false },
-  },
-  requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+const WORKFLOW_VERSION_STEP_READ_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: WORKFLOW_VERSION_STEP_AUTH_PRINCIPALS,
+  requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_READ],
+};
+
+const WORKFLOW_VERSION_STEP_RUN_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: WORKFLOW_VERSION_STEP_AUTH_PRINCIPALS,
+  requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_RUN],
+};
+
+const WORKFLOW_VERSION_STEP_UPDATE_ACCESS_POLICY: AccessPolicy = {
+  authPrincipals: WORKFLOW_VERSION_STEP_AUTH_PRINCIPALS,
+  requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_UPDATE],
 };
 
 const WORKFLOW_MCP_TOOL_STEP_ACCESS_POLICY: AccessPolicy = {
@@ -78,7 +81,7 @@ const WORKFLOW_MCP_TOOL_STEP_ACCESS_POLICY: AccessPolicy = {
     oauthClient: { withUser: true, withoutUser: false },
     application: false,
   },
-  requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+  requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_UPDATE],
   requiredFeatureFlags: [FeatureFlagKey.IS_MCP_SERVERS_ENABLED],
 };
 
@@ -95,7 +98,7 @@ const WORKFLOW_CODE_STEP_ACCESS_POLICY: AccessPolicy = {
     oauthClient: false,
     application: false,
   },
-  requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+  requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_UPDATE],
 };
 
 @CoreResolver()
@@ -122,7 +125,7 @@ export class WorkflowVersionStepResolver {
 
   // Related to https://github.com/twentyhq/private-issues/issues/478
   @Query(() => ConnectedAccountHandleDTO, { nullable: true })
-  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_ACCESS_POLICY))
+  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_READ_ACCESS_POLICY))
   async workflowStepConnectedAccountHandle(
     @Args('connectedAccountId', { type: () => UUIDScalarType }) id: string,
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
@@ -144,7 +147,7 @@ export class WorkflowVersionStepResolver {
     };
   }
 
-  @Mutation(() => WorkflowActionDTO)
+  @Mutation(() => WorkflowStepDTO)
   @UseGuards(
     AccessPolicyGuard({
       authPrincipals: {
@@ -158,14 +161,14 @@ export class WorkflowVersionStepResolver {
         oauthClient: { withUser: true, withoutUser: false },
         application: false,
       },
-      requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+      requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_RUN],
     }),
   )
   async updateWorkflowRunStep(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
     @Args('input')
     { workflowRunId, step }: UpdateWorkflowRunStepInput,
-  ): Promise<WorkflowActionDTO> {
+  ): Promise<WorkflowStepDTO> {
     await this.assertWorkflowRunIsReadableByRequesterOrThrow(workflowRunId);
 
     const workflowRun =
@@ -190,11 +193,11 @@ export class WorkflowVersionStepResolver {
       step,
     });
 
-    return step;
+    return { step };
   }
 
   @Mutation(() => Boolean)
-  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_ACCESS_POLICY))
+  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_RUN_ACCESS_POLICY))
   async submitFormStep(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
     @Args('input') { workflowRunId, stepId, response }: SubmitFormStepInput,
@@ -219,7 +222,7 @@ export class WorkflowVersionStepResolver {
   }
 
   @Mutation(() => TestHttpRequestDTO)
-  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_ACCESS_POLICY))
+  @UseGuards(AccessPolicyGuard(WORKFLOW_VERSION_STEP_UPDATE_ACCESS_POLICY))
   async testHttpRequest(
     @AuthWorkspace() workspace: WorkspaceEntity,
     @AuthUser() { id: userId }: AuthContextUser,
@@ -250,6 +253,7 @@ export class WorkflowVersionStepResolver {
   async testMcpToolStep(
     @AuthWorkspace() workspace: WorkspaceEntity,
     @AuthUserWorkspaceId() userWorkspaceId: string,
+    @AuthContext() authContext: WorkspaceAuthContext,
     @Args('input')
     {
       workflowVersionId,
@@ -272,6 +276,7 @@ export class WorkflowVersionStepResolver {
       workspace,
       workflowApplication: flatApplication,
       userWorkspaceId,
+      authContext,
     });
   }
 
@@ -294,8 +299,7 @@ export class WorkflowVersionStepResolver {
   @UseGuards(AccessPolicyGuard(WORKFLOW_CODE_STEP_ACCESS_POLICY))
   async testWorkflowCodeStep(
     @AuthWorkspace() workspace: WorkspaceEntity,
-    @AuthUser() { id: userId }: AuthContextUser,
-    @AuthUserWorkspaceId() userWorkspaceId: string,
+    @AuthContext() authContext: WorkspaceAuthContext,
     @Args('input')
     { workflowVersionId, code, payload }: TestWorkflowCodeStepInput,
   ): Promise<LogicFunctionExecutionResultDTO> {
@@ -309,8 +313,7 @@ export class WorkflowVersionStepResolver {
       flatApplication,
       code,
       payload,
-      userId,
-      userWorkspaceId,
+      authContext,
       workflowId,
     });
 
@@ -400,7 +403,7 @@ export class WorkflowVersionStepResolver {
   ): Promise<void> {
     if (
       !(await this.workflowRunWorkspaceService.isWorkflowRunReadableByRequester(
-        workflowRunId,
+        { workflowRunId },
       ))
     ) {
       throw new WorkflowVersionStepException(

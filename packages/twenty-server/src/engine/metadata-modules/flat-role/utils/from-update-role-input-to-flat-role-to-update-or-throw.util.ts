@@ -32,11 +32,21 @@ export const fromUpdateRoleInputToFlatRoleToUpdateOrThrow = ({
     );
   }
 
+  const {
+    canAccessAllInboxChannels,
+    canAccessAllAgentChatChannels,
+    ...update
+  } = updateRoleInput.update;
+
   return {
     ...existingFlatRole,
-    ...updateRoleInput.update,
+    ...update,
+    canAccessAllInboxChannels:
+      canAccessAllInboxChannels ??
+      canAccessAllAgentChatChannels ??
+      existingFlatRole.canAccessAllInboxChannels,
     canCreateAllObjectRecords:
-      updateRoleInput.update.canUpdateAllObjectRecords ??
+      update.canUpdateAllObjectRecords ??
       existingFlatRole.canCreateAllObjectRecords,
   };
 };

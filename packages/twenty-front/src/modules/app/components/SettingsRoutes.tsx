@@ -60,7 +60,8 @@ const LEGACY_APPLICATION_REGISTRATION_DETAIL_PATH =
 type LegacySettingsPathRedirectProps = {
   to:
     | (typeof LEGACY_DEVELOPERS_SETTINGS_PATHS)[number]['to']
-    | SettingsPath.ApplicationRegistrationDetail;
+    | SettingsPath.ApplicationRegistrationDetail
+    | SettingsPath.ObjectNewFieldConfigure;
 };
 
 const getLegacySettingsPathRedirectPathname = (
@@ -79,6 +80,10 @@ const getLegacySettingsPathRedirectPathname = (
     case SettingsPath.ApplicationRegistrationDetail:
       return getSettingsPath(SettingsPath.ApplicationRegistrationDetail, {
         applicationRegistrationId: params.applicationRegistrationId ?? null,
+      });
+    case SettingsPath.ObjectNewFieldConfigure:
+      return getSettingsPath(SettingsPath.ObjectNewFieldConfigure, {
+        objectNamePlural: params.objectNamePlural ?? null,
       });
     case SettingsPath.Developers:
     case SettingsPath.NewApiKey:
@@ -435,6 +440,14 @@ const SettingsApplicationRegistrationMonitoring = lazy(() =>
   ),
 );
 
+const SettingsApplicationRegistrationPrice = lazy(() =>
+  import('~/pages/settings/applications/SettingsApplicationRegistrationPrice').then(
+    (module) => ({
+      default: module.SettingsApplicationRegistrationPrice,
+    }),
+  ),
+);
+
 const SettingsSkillForm = lazy(() =>
   import('~/pages/settings/ai/SettingsSkillForm').then((module) => ({
     default: module.SettingsSkillForm,
@@ -585,14 +598,6 @@ const SettingsAiMcpServerDetail = lazy(() =>
   import('~/pages/settings/ai/SettingsAiMcpServerDetail').then((module) => ({
     default: module.SettingsAiMcpServerDetail,
   })),
-);
-
-const SettingsObjectNewFieldSelect = lazy(() =>
-  import('~/pages/settings/data-model/new-field/SettingsObjectNewFieldSelect').then(
-    (module) => ({
-      default: module.SettingsObjectNewFieldSelect,
-    }),
-  ),
 );
 
 const SettingsObjectNewFieldConfigure = lazy(() =>
@@ -799,6 +804,30 @@ const SettingsRoleRule = lazy(() =>
   import('~/pages/settings/members/roles/SettingsRoleRule').then((module) => ({
     default: module.SettingsRoleRule,
   })),
+);
+
+const SettingsRoleSettingsPages = lazy(() =>
+  import('~/pages/settings/members/roles/SettingsRoleSettingsPages').then(
+    (module) => ({
+      default: module.SettingsRoleSettingsPages,
+    }),
+  ),
+);
+
+const SettingsRoleActions = lazy(() =>
+  import('~/pages/settings/members/roles/SettingsRoleActions').then(
+    (module) => ({
+      default: module.SettingsRoleActions,
+    }),
+  ),
+);
+
+const SettingsRoleApplication = lazy(() =>
+  import('~/pages/settings/members/roles/SettingsRoleApplication').then(
+    (module) => ({
+      default: module.SettingsRoleApplication,
+    }),
+  ),
 );
 
 type CreateSettingsRouteObjectsArgs = {
@@ -1062,7 +1091,11 @@ const createSettingsRouteElements = ({
       />
       <Route
         path={SettingsPath.ObjectNewFieldSelect}
-        element={<SettingsObjectNewFieldSelect />}
+        element={
+          <LegacySettingsPathRedirect
+            to={SettingsPath.ObjectNewFieldConfigure}
+          />
+        }
         handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
       />
       <Route
@@ -1143,6 +1176,21 @@ const createSettingsRouteElements = ({
         element={<SettingsRoleRule />}
         handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
       />
+      <Route
+        path={SettingsPath.RoleSettingsPages}
+        element={<SettingsRoleSettingsPages />}
+        handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
+      />
+      <Route
+        path={SettingsPath.RoleActions}
+        element={<SettingsRoleActions />}
+        handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
+      />
+      <Route
+        path={SettingsPath.RoleApplication}
+        element={<SettingsRoleApplication />}
+        handle={MAIN_AND_SIDE_PANEL_SETTINGS_ROUTE_HANDLE}
+      />
     </Route>
     <Route
       element={
@@ -1166,6 +1214,14 @@ const createSettingsRouteElements = ({
       <Route
         path={SettingsPath.ApplicationRegistrationMonitoring}
         element={<SettingsApplicationRegistrationMonitoring />}
+      />
+      <Route
+        path={SettingsPath.ApplicationRegistrationNewPrice}
+        element={<SettingsApplicationRegistrationPrice />}
+      />
+      <Route
+        path={SettingsPath.ApplicationRegistrationPriceDetail}
+        element={<SettingsApplicationRegistrationPrice />}
       />
       <Route
         path={LEGACY_APPLICATION_REGISTRATION_DETAIL_PATH}

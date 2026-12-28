@@ -5,6 +5,7 @@ import { isDefined } from 'twenty-shared/utils';
 import { StepStatus, type WorkflowRunStepInfo } from 'twenty-shared/workflow';
 import { v4 } from 'uuid';
 
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { WithLock } from 'src/engine/core-modules/cache-lock/with-lock.decorator';
 import { MetricsService } from 'src/engine/core-modules/metrics/metrics.service';
 import { MetricsKeys } from 'src/engine/core-modules/metrics/types/metrics-keys.type';
@@ -21,6 +22,7 @@ import {
 import { setAllIteratorsStepInfosAsStopped } from 'src/modules/workflow/common/utils/set-all-iterators-step-infos-as-stopped.util';
 import { type WorkflowVersionEntity } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
 import { getStepRetryAttempt } from 'src/modules/workflow/workflow-executor/utils/get-step-retry-attempt.util';
+import { type RunIdentity } from 'src/engine/core-modules/run-identity/types/run-identity.schema';
 import { type WorkflowAction } from 'src/modules/workflow/workflow-executor/workflow-actions/types/workflow-action.type';
 import { type WorkflowTrigger } from 'src/modules/workflow/workflow-trigger/types/workflow-trigger.type';
 import { WorkflowStepWaitWorkspaceService } from 'src/modules/workflow/workflow-wait/services/workflow-step-wait.workspace-service';
@@ -48,6 +50,7 @@ export class WorkflowRunWorkspaceService {
     trigger,
     steps,
     createdBy,
+    identity,
     workflowRunId,
     status,
     triggerPayload,
@@ -61,6 +64,7 @@ export class WorkflowRunWorkspaceService {
     trigger: WorkflowTrigger;
     steps: WorkflowAction[];
     createdBy: ActorMetadata;
+    identity: RunIdentity;
     status: WorkflowRunStatus.ENQUEUED | WorkflowRunStatus.FAILED;
     triggerPayload: object;
     workflowRunId?: string;
@@ -99,7 +103,12 @@ export class WorkflowRunWorkspaceService {
         createdBy,
         status,
         position,
-        state: this.getInitState({ trigger, steps }, triggerPayload, error),
+        state: this.getInitState({
+          workflowVersion: { trigger, steps },
+          triggerPayload,
+          identity,
+          error,
+        }),
         enqueuedAt: status === WorkflowRunStatus.ENQUEUED ? new Date() : null,
       });
 
@@ -530,15 +539,21 @@ export class WorkflowRunWorkspaceService {
   }
 
   // read with the requester's own permissions, which follow the visibility of the run's workflow
-  async isWorkflowRunReadableByRequester(
-    workflowRunId: string,
-  ): Promise<boolean> {
+  async isWorkflowRunReadableByRequester({
+    workflowRunId,
+    authContext,
+  }: {
+    workflowRunId: string;
+    authContext?: WorkspaceAuthContext;
+  }): Promise<boolean> {
     try {
       const workflowRun =
-        await this.workspaceOrmManager.executeInWorkspaceContext(() =>
-          this.workspaceOrmManager
-            .getRepository<WorkflowRunWorkspaceEntity>('workflowRun')
-            .findOne({ where: { id: workflowRunId }, select: { id: true } }),
+        await this.workspaceOrmManager.executeInWorkspaceContext(
+          () =>
+            this.workspaceOrmManager
+              .getRepository<WorkflowRunWorkspaceEntity>('workflowRun')
+              .findOne({ where: { id: workflowRunId }, select: { id: true } }),
+          authContext,
         );
 
       return isDefined(workflowRun);
@@ -605,13 +620,19 @@ export class WorkflowRunWorkspaceService {
     }, authContext);
   }
 
-  private getInitState(
+  private getInitState({
+    workflowVersion,
+    triggerPayload,
+    identity,
+    error,
+  }: {
     workflowVersion: Pick<WorkflowVersionEntity, 'steps'> & {
       trigger: WorkflowTrigger | null;
-    },
-    triggerPayload: object,
-    error?: string,
-  ): WorkflowRunState | undefined {
+    };
+    triggerPayload: object;
+    identity: RunIdentity;
+    error?: string;
+  }): WorkflowRunState | undefined {
     if (
       !isDefined(workflowVersion.trigger) ||
       !isDefined(workflowVersion.steps)
@@ -633,6 +654,7 @@ export class WorkflowRunWorkspaceService {
           ]),
         ),
       },
+      identity,
       workflowRunError: error,
     };
   }
