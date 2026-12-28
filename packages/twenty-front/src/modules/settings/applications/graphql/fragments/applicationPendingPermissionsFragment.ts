@@ -20,7 +20,13 @@ export const APPLICATION_PENDING_PERMISSIONS_FRAGMENT = gql`
     }
     canUpdateAllSettings
     canAccessAllTools
-    canAccessAllAgentChatChannels
+    canAccessAllInboxChannels
+    canAccessAllApplications
+    applicationPermissions {
+      applicationUniversalIdentifier
+      canAccessApplication
+      canAccessAllPermissionFlags
+    }
     permissionFlagUniversalIdentifiers
   }
 `;

@@ -33,7 +33,7 @@ import {
   getCallLevelProviderOptions,
   injectCacheBreakpoint,
 } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/provider-options.util';
-import { AGENT_CONFIG } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-config.const';
+import { AGENT_CONFIG } from 'src/engine/metadata-modules/ai/ai-agent-execution/constants/agent-config.constant';
 import { repairToolCall } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/repair-tool-call.util';
 import {
   AiBillingService,
@@ -447,13 +447,15 @@ export class AgentTurnService {
       providerOptions,
       experimental_download: downloadFiles,
       // keys are sorted and the last message carries the cache point, so the prompt prefix stays cacheable
-      prepareStep: async ({ messages: stepMessages }) => {
+      prepareStep: async ({ initialMessages, responseMessages }) => {
         await beforeStep?.();
         stepStartedAt = performance.now();
 
         return {
           messages: injectCacheBreakpoint(
-            await prepareFileParts(stepMessages.map(sortKeysDeeply)),
+            await prepareFileParts(
+              [...initialMessages, ...responseMessages].map(sortKeysDeeply),
+            ),
             modelConfig,
           ),
         };

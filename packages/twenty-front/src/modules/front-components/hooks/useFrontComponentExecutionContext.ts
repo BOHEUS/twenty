@@ -2,6 +2,7 @@ import { useContextStoreInstanceId } from '@/context-store/hooks/useContextStore
 import { contextStoreRecordShowParentViewComponentState } from '@/context-store/states/contextStoreRecordShowParentViewComponentState';
 import { useObjectMetadataItems } from '@/object-metadata/hooks/useObjectMetadataItems';
 import { objectMetadataItemFamilySelector } from '@/object-metadata/states/objectMetadataItemFamilySelector';
+import { type EnrichedObjectMetadataItem } from '@/object-metadata/types/EnrichedObjectMetadataItem';
 import { getFieldMetadataItemById } from '@/object-metadata/utils/getFieldMetadataItemById';
 import { resolveOpenRecordIn } from '@/object-record/record-index/utils/resolveOpenRecordIn';
 import { useSetAtomState } from '@/ui/utilities/state/jotai/hooks/useSetAtomState';
@@ -38,6 +39,7 @@ import { useUnmountCommand } from '@/command-menu-item/engine-command/hooks/useU
 import { commandMenuItemProgressFamilyState } from '@/command-menu-item/states/commandMenuItemProgressFamilyState';
 import { useDirectFileUpload } from '@/file/hooks/useDirectFileUpload';
 import { useFrontComponentApplicationTokenPair } from '@/front-components/hooks/useFrontComponentApplicationTokenPair';
+import { useStartFrontComponentAiChat } from '@/front-components/hooks/useStartFrontComponentAiChat';
 import { getMediaFileExtension } from '@/front-components/media-session/utils/getMediaFileExtension';
 import { isNonEmptyBlob } from '@/front-components/utils/isNonEmptyBlob';
 import { setRecordPageActiveTabId } from '@/page-layout/utils/setRecordPageActiveTabId';
@@ -129,6 +131,32 @@ const sanitizeUploadFileName = (fileName: string, mimeType: string): string => {
   );
 };
 
+const findUploadFieldMetadataItem = ({
+  objectMetadataItems,
+  fieldMetadataUniversalIdentifier,
+  fieldMetadataId,
+}: {
+  objectMetadataItems: EnrichedObjectMetadataItem[];
+  fieldMetadataUniversalIdentifier?: string;
+  fieldMetadataId?: string;
+}) => {
+  if (isNonEmptyString(fieldMetadataUniversalIdentifier)) {
+    return objectMetadataItems
+      .flatMap((objectMetadataItem) => objectMetadataItem.fields)
+      .find(
+        (field) =>
+          field.universalIdentifier === fieldMetadataUniversalIdentifier,
+      );
+  }
+
+  if (isNonEmptyString(fieldMetadataId)) {
+    return getFieldMetadataItemById({ fieldMetadataId, objectMetadataItems })
+      .fieldMetadataItem;
+  }
+
+  return undefined;
+};
+
 export const useFrontComponentExecutionContext = ({
   frontComponentId,
   applicationId,
@@ -165,6 +193,7 @@ export const useFrontComponentExecutionContext = ({
     useFrontComponentApplicationTokenPair();
   const { openConfirmationModal } = useCommandMenuConfirmationModal();
   const { openAskAiPageWithPreprompt } = useOpenAskAiPageWithPreprompt();
+  const { startFrontComponentAiChat } = useStartFrontComponentAiChat();
   const { navigateSidePanel } = useNavigateSidePanel();
   const { openRecordInSidePanel: openRecordInSidePanelInternal } =
     useOpenRecordInSidePanel();
@@ -412,13 +441,21 @@ export const useFrontComponentExecutionContext = ({
         isDefined(params.preprompt) &&
         isNonEmptyString(params.preprompt.text)
       ) {
-        openAskAiPageWithPreprompt({
-          serializedDocument: serializePlainTextAsAdvancedTextEditorDocument(
-            params.preprompt.text,
-          ),
-          mode: params.preprompt.mode,
-          model: params.preprompt.model,
-        });
+        if (params.preprompt.mode === 'SEND') {
+          await startFrontComponentAiChat({
+            applicationId,
+            text: params.preprompt.text,
+            model: params.preprompt.model,
+          });
+        } else {
+          openAskAiPageWithPreprompt({
+            serializedDocument: serializePlainTextAsAdvancedTextEditorDocument(
+              params.preprompt.text,
+            ),
+            mode: params.preprompt.mode,
+            model: params.preprompt.model,
+          });
+        }
 
         if (params.shouldResetSearchState === true) {
           setSidePanelSearch('');
@@ -573,21 +610,19 @@ export const useFrontComponentExecutionContext = ({
 
   const hostUploadFile: FrontComponentHostCommunicationApi['uploadFile'] =
     async (file, params) => {
-      // Sandboxed input; fieldMetadataId is mandatory since a file uploaded outside a FILES field could never be attached and would leak.
-      if (
-        !isNonEmptyBlob(file) ||
-        !isDefined(params) ||
-        !isNonEmptyString(params.fieldMetadataId)
-      ) {
+      // Sandboxed input; a field is mandatory since a file uploaded outside a FILES field could never be attached and would leak.
+      if (!isNonEmptyBlob(file) || !isDefined(params)) {
         return { status: 'failed', reason: 'invalid-params' };
       }
 
-      // A non-FILES target would fail at attach time, stranding the uploaded file.
-      const { fieldMetadataItem } = getFieldMetadataItemById({
-        fieldMetadataId: params.fieldMetadataId,
+      const fieldMetadataItem = findUploadFieldMetadataItem({
         objectMetadataItems,
+        fieldMetadataUniversalIdentifier:
+          params.fieldMetadataUniversalIdentifier,
+        fieldMetadataId: params.fieldMetadataId,
       });
 
+      // A non-FILES target would fail at attach time, stranding the uploaded file.
       if (fieldMetadataItem?.type !== FieldMetadataType.FILES) {
         return { status: 'failed', reason: 'invalid-params' };
       }
@@ -602,7 +637,7 @@ export const useFrontComponentExecutionContext = ({
           new File([file], fileName, { type: file.type }),
           {
             fileFolder: FileFolder.FilesField,
-            fieldMetadataId: params.fieldMetadataId,
+            fieldMetadataId: fieldMetadataItem.id,
           },
         );
 

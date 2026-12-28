@@ -8,6 +8,9 @@ import {
   IsUUID,
 } from 'class-validator';
 
+import { CAN_ACCESS_ALL_APPLICATIONS_DESCRIPTION } from 'src/engine/metadata-modules/role/constants/can-access-all-applications-description.constant';
+import { LEGACY_INBOX_CHANNEL_ACCESS_DEPRECATION_REASON } from 'src/engine/metadata-modules/role/constants/legacy-inbox-channel-access-deprecation-reason.constant';
+
 @InputType()
 export class CreateRoleInput {
   @IsUUID()
@@ -45,7 +48,23 @@ export class CreateRoleInput {
 
   @IsBoolean()
   @IsOptional()
+  @Field({
+    nullable: true,
+    description: CAN_ACCESS_ALL_APPLICATIONS_DESCRIPTION,
+  })
+  canAccessAllApplications?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
   @Field({ nullable: true })
+  canAccessAllInboxChannels?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @Field({
+    nullable: true,
+    deprecationReason: LEGACY_INBOX_CHANNEL_ACCESS_DEPRECATION_REASON,
+  })
   canAccessAllAgentChatChannels?: boolean;
 
   @IsBoolean()

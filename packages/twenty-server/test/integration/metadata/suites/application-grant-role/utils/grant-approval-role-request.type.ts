@@ -1,4 +1,7 @@
-import { type RoleManifest } from 'twenty-shared/application';
+import {
+  type LegacyCompliantRoleManifest,
+  type RoleManifest,
+} from 'twenty-shared/application';
 
 export type GrantApprovalRoleRequest = Pick<
   RoleManifest,
@@ -10,6 +13,7 @@ export type GrantApprovalRoleRequest = Pick<
       | 'permissionFlagUniversalIdentifiers'
       | 'canUpdateAllSettings'
       | 'canAccessAllTools'
-      | 'canAccessAllAgentChatChannels'
+      | 'canAccessAllInboxChannels'
     >
-  >;
+  > &
+  Pick<LegacyCompliantRoleManifest, 'canAccessAllAgentChatChannels'>;
