@@ -118,14 +118,17 @@ const buildRepository = ({
       permissionsPrincipals: undefined,
       recordPermissions: {
         isReadDisabled: jest.fn().mockResolvedValue(false),
+        canAccessSomeRecords: jest.fn().mockResolvedValue(true),
         assertCanRunOperationOrThrow: jest.fn(),
         buildReadRecordsAccessSQLCondition: jest.fn().mockResolvedValue(true),
         buildWriteRecordsAccessSQLCondition: jest.fn().mockResolvedValue(true),
         assertCreatedRecordsMatchRowLevelPermissionsOrThrow: jest.fn(),
         assertUpdatesKeepRecordAccessOrThrow: jest.fn(),
+        assertWrittenRecordsUpdatableOrThrow: jest.fn(),
       },
       recordFieldPermissions: {
         buildUnreadableFieldsSQLConditions: jest.fn().mockResolvedValue([]),
+        findUnreadableFields: jest.fn().mockResolvedValue(new Set()),
       },
       recordAccessGroupWrite: {
         isWriteTransactionRequired: jest.fn().mockResolvedValue(false),

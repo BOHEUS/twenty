@@ -1,7 +1,6 @@
+import { ItemPermissionFlag } from 'twenty-shared/constants';
 import { UseFilters, UseGuards, UsePipes } from '@nestjs/common';
 import { Args, Mutation } from '@nestjs/graphql';
-
-import { PermissionFlagType } from 'twenty-shared/constants';
 
 import { CoreResolver } from 'src/engine/api/graphql/graphql-config/decorators/core-resolver.decorator';
 import { UUIDScalarType } from 'src/engine/api/graphql/workspace-schema-builder/graphql-types/scalars';
@@ -17,7 +16,7 @@ import { DuplicateCoreWorkflowVersionStepInput } from 'src/engine/core-modules/w
 import { UpdateCoreWorkflowVersionPositionsInput } from 'src/engine/core-modules/workflow/dtos/update-core-workflow-version-positions.input';
 import { UpdateCoreWorkflowVersionStepInput } from 'src/engine/core-modules/workflow/dtos/update-core-workflow-version-step.input';
 import { UpdateCoreWorkflowVersionTriggerInput } from 'src/engine/core-modules/workflow/dtos/update-core-workflow-version-trigger.input';
-import { WorkflowActionDTO } from 'src/engine/core-modules/workflow/dtos/workflow-action.dto';
+import { WorkflowStepDTO } from 'src/engine/core-modules/workflow/dtos/workflow-step.dto';
 import { WorkflowVersionStepChangesDTO } from 'src/engine/core-modules/workflow/dtos/workflow-version-step-changes.dto';
 import { WorkflowVersionTriggerDTO } from 'src/engine/core-modules/workflow/dtos/workflow-version-trigger.dto';
 import { WorkflowQueryValidationGraphqlApiExceptionFilter } from 'src/engine/core-modules/workflow/filters/workflow-query-validation-graphql-api-exception.filter';
@@ -47,7 +46,7 @@ import { AccessPolicyGuard } from 'src/engine/guards/access-policy.guard';
       oauthClient: true,
       application: false,
     },
-    requiredPermissionFlags: [PermissionFlagType.WORKFLOWS],
+    requiredPermissionFlags: [ItemPermissionFlag.WORKFLOW_UPDATE],
   }),
 )
 @UseFilters(
@@ -126,12 +125,12 @@ export class CoreWorkflowVersionMutationResolver {
     });
   }
 
-  @Mutation(() => WorkflowActionDTO)
+  @Mutation(() => WorkflowStepDTO)
   async updateCoreWorkflowVersionStep(
     @AuthWorkspace() { id: workspaceId }: WorkspaceEntity,
     @Args('input')
     { coreWorkflowVersionId, step }: UpdateCoreWorkflowVersionStepInput,
-  ): Promise<WorkflowActionDTO> {
+  ): Promise<WorkflowStepDTO> {
     return this.coreWorkflowVersionMutationWorkspaceService.updateStep({
       workspaceId,
 
