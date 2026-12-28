@@ -24,7 +24,7 @@ const EXTRA_AFFECTED_METADATA_NAMES: Partial<
 const EXTRA_DELETE_AFFECTED_METADATA_NAMES: Partial<
   Record<AllMetadataName, AllMetadataName[]>
 > = {
-  // Database cascades also invalidate bindings and select filters when their parents disappear.
+  // Database cascades also invalidate bindings and filters when their parents or sources disappear.
   fieldMetadata: ['pageLayoutFilterBinding', 'pageLayoutFilter', 'pageLayout'],
   objectMetadata: ['pageLayoutFilterBinding', 'pageLayoutFilter', 'pageLayout'],
   pageLayout: ['pageLayoutFilterBinding'],
@@ -35,7 +35,10 @@ const EXTRA_DELETE_AFFECTED_METADATA_NAMES: Partial<
   role: ['fieldMetadata'],
   rowLevelPermissionPredicateGroup: ['fieldMetadata'],
   rowLevelPermissionRule: ['fieldMetadata'],
-  workflow: ['workflowVersion'],
+  workflow: ['workflowVersion', 'trigger'],
+  // Triggers have no inverse relation on their target, whose delete cascades to them
+  agent: ['trigger'],
+  logicFunction: ['trigger'],
 };
 
 const getUpdateAffectedMetadataNames = ({
