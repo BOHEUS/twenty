@@ -15,6 +15,8 @@ import {
   computeMorphRelationGqlFieldName,
   computeRelationGqlFieldJoinColumnName,
   isDefined,
+  isEmptyObject,
+  isNonEmptyArray,
 } from 'twenty-shared/utils';
 import { doNotTranslate } from 'twenty-shared/i18n';
 
@@ -246,6 +248,15 @@ ${mapObjectMetadataToGraphQLQuery({
       }
     }
 
+    if (
+      isNonEmptyArray(relationConnectionGqlFieldNames) &&
+      isEmptyObject(relationRecordGqlFields)
+    ) {
+      return doNotTranslate(
+        `${gqlField} { __typename ${relationConnectionGqlFieldNames.join(' ')} }`,
+      );
+    }
+
     const connectionFieldsSelection = relationConnectionGqlFieldNames
       .map((connectionGqlFieldName) => `${connectionGqlFieldName}\n  `)
       .join('');
@@ -294,6 +305,22 @@ ${mapObjectMetadataToGraphQLQuery({
 }`);
   }
 
+  if (fieldType === FieldMetadataType.AVATAR) {
+    return doNotTranslate(`${gqlField}
+{
+  iconName
+  iconColor
+  emoji
+  backgroundColor
+  files {
+    fileId
+    label
+    extension
+    url
+  }
+}`);
+  }
+
   if (fieldType === FieldMetadataType.ADDRESS) {
     return doNotTranslate(`${gqlField}
 {
@@ -326,6 +353,7 @@ ${mapObjectMetadataToGraphQLQuery({
 {
   primaryEmail
   additionalEmails
+  categories
 }`);
   }
 
@@ -335,10 +363,12 @@ ${mapObjectMetadataToGraphQLQuery({
       primaryPhoneNumber
       primaryPhoneCountryCode
       primaryPhoneCallingCode
+      primaryPhoneCategory
       additionalPhones {
         number
         callingCode
         countryCode
+        category
       }
     }`);
   }

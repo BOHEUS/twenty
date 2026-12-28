@@ -7,6 +7,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { type AiChatThreadRecord } from '@/ai-chat/threads/types/AiChatThreadRecord';
 import { ChatThreadsCardContent } from '@/page-layout/widgets/chat-threads/components/ChatThreadsCardContent';
 import { getJestMetadataAndApolloMocksWrapper } from '~/testing/jest/getJestMetadataAndApolloMocksWrapper';
+import { getTestEnrichedObjectMetadataItemsMock } from '~/testing/utils/getTestEnrichedObjectMetadataItemsMock';
+import { getTestObjectMetadataItemsWithChat } from '~/testing/utils/getTestObjectMetadataItemsWithChat';
 
 const NETWORK_ERROR = new Error('Failed to fetch');
 
@@ -29,7 +31,7 @@ jest.mock('@/inbox/components/InboxThreadActionsDropdown', () => ({
 }));
 
 const THREAD: AiChatThreadRecord = {
-  __typename: 'AgentChatThread',
+  __typename: 'InboxThread',
   id: '20202020-0000-4000-8000-0000000000aa',
   title: 'Pricing questions',
   deletedAt: null,
@@ -62,7 +64,11 @@ const renderContent = ({
       </MemoryRouter>
     </I18nProvider>,
     {
-      wrapper: getJestMetadataAndApolloMocksWrapper({}),
+      wrapper: getJestMetadataAndApolloMocksWrapper({
+        objectMetadataItems: getTestObjectMetadataItemsWithChat(
+          getTestEnrichedObjectMetadataItemsMock(),
+        ),
+      }),
     },
   );
 
@@ -81,7 +87,6 @@ describe('ChatThreadsCardContent', () => {
     });
     expect(handleThreadClick).toHaveBeenCalledWith(
       expect.objectContaining({ id: THREAD.id }),
-      expect.anything(),
     );
   });
 

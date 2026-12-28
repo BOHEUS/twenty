@@ -1,3 +1,14 @@
+import { type FlatTriggerMaps } from 'src/engine/metadata-modules/flat-trigger/types/flat-trigger-maps.type';
+import { type FlatTrigger } from 'src/engine/metadata-modules/flat-trigger/types/flat-trigger.type';
+import { type UniversalFlatTrigger } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-trigger.type';
+import {
+  type FlatCreateTriggerAction,
+  type FlatDeleteTriggerAction,
+  type FlatUpdateTriggerAction,
+  type UniversalCreateTriggerAction,
+  type UniversalDeleteTriggerAction,
+  type UniversalUpdateTriggerAction,
+} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/trigger/types/workspace-migration-trigger-action.type';
 import { type FlatWorkflowVersionMaps } from 'src/engine/metadata-modules/flat-workflow-version/types/flat-workflow-version-maps.type';
 import { type FlatWorkflowVersion } from 'src/engine/metadata-modules/flat-workflow-version/types/flat-workflow-version.type';
 import { type FlatWorkflowMaps } from 'src/engine/metadata-modules/flat-workflow/types/flat-workflow-maps.type';
@@ -62,6 +73,8 @@ import { type FlatPageLayoutMaps } from 'src/engine/metadata-modules/flat-page-l
 import { type FlatPageLayout } from 'src/engine/metadata-modules/flat-page-layout/types/flat-page-layout.type';
 import { type FlatPermissionFlagMaps } from 'src/engine/metadata-modules/flat-permission-flag/types/flat-permission-flag-maps.type';
 import { type FlatPermissionFlag } from 'src/engine/metadata-modules/flat-permission-flag/types/flat-permission-flag.type';
+import { type FlatRoleApplicationMaps } from 'src/engine/metadata-modules/flat-role-application/types/flat-role-application-maps.type';
+import { type FlatRoleApplication } from 'src/engine/metadata-modules/flat-role-application/types/flat-role-application.type';
 import { type FlatRolePermissionFlagMaps } from 'src/engine/metadata-modules/flat-role-permission-flag/types/flat-role-permission-flag-maps.type';
 import { type FlatRolePermissionFlag } from 'src/engine/metadata-modules/flat-role-permission-flag/types/flat-role-permission-flag.type';
 import { type FlatRoleTargetMaps } from 'src/engine/metadata-modules/flat-role-target/types/flat-role-target-maps.type';
@@ -136,6 +149,7 @@ import { type UniversalFlatPageLayoutFilterBinding } from 'src/engine/workspace-
 import { type UniversalFlatPageLayoutWidget } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-page-layout-widget.type';
 import { type UniversalFlatPageLayout } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-page-layout.type';
 import { type UniversalFlatPermissionFlag } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-permission-flag.type';
+import { type UniversalFlatRoleApplication } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-role-application.type';
 import { type UniversalFlatRolePermissionFlag } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-role-permission-flag.type';
 import { type UniversalFlatRoleTarget } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-role-target.type';
 import { type UniversalFlatRole } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-role.type';
@@ -338,6 +352,14 @@ import {
   type UniversalUpdatePermissionFlagAction,
 } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/permission-flag/types/workspace-migration-permission-flag-action.type';
 import {
+  type FlatCreateRoleApplicationAction,
+  type FlatDeleteRoleApplicationAction,
+  type FlatUpdateRoleApplicationAction,
+  type UniversalCreateRoleApplicationAction,
+  type UniversalDeleteRoleApplicationAction,
+  type UniversalUpdateRoleApplicationAction,
+} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/role-application/types/workspace-migration-role-application-action.type';
+import {
   type FlatCreateRolePermissionFlagAction,
   type FlatDeleteRolePermissionFlagAction,
   type FlatUpdateRolePermissionFlagAction,
@@ -473,28 +495,28 @@ import {
   type UniversalDeleteSearchFieldMetadataAction,
   type UniversalUpdateSearchFieldMetadataAction,
 } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/search-field-metadata/types/workspace-migration-search-field-metadata-action.type';
-import { type FlatAgentChatChannelMaps } from 'src/engine/metadata-modules/flat-agent-chat-channel/types/flat-agent-chat-channel-maps.type';
-import { type FlatAgentChatChannel } from 'src/engine/metadata-modules/flat-agent-chat-channel/types/flat-agent-chat-channel.type';
-import { type UniversalFlatAgentChatChannel } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-agent-chat-channel.type';
+import { type FlatInboxChannelMaps } from 'src/engine/metadata-modules/flat-inbox-channel/types/flat-inbox-channel-maps.type';
+import { type FlatInboxChannel } from 'src/engine/metadata-modules/flat-inbox-channel/types/flat-inbox-channel.type';
+import { type UniversalFlatInboxChannel } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-inbox-channel.type';
 import {
-  type FlatCreateAgentChatChannelAction,
-  type FlatDeleteAgentChatChannelAction,
-  type FlatUpdateAgentChatChannelAction,
-  type UniversalCreateAgentChatChannelAction,
-  type UniversalDeleteAgentChatChannelAction,
-  type UniversalUpdateAgentChatChannelAction,
-} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/agent-chat-channel/types/workspace-migration-agent-chat-channel-action.type';
-import { type FlatAgentChatChannelRoleMaps } from 'src/engine/metadata-modules/flat-agent-chat-channel-role/types/flat-agent-chat-channel-role-maps.type';
-import { type FlatAgentChatChannelRole } from 'src/engine/metadata-modules/flat-agent-chat-channel-role/types/flat-agent-chat-channel-role.type';
-import { type UniversalFlatAgentChatChannelRole } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-agent-chat-channel-role.type';
+  type FlatCreateInboxChannelAction,
+  type FlatDeleteInboxChannelAction,
+  type FlatUpdateInboxChannelAction,
+  type UniversalCreateInboxChannelAction,
+  type UniversalDeleteInboxChannelAction,
+  type UniversalUpdateInboxChannelAction,
+} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/inbox-channel/types/workspace-migration-inbox-channel-action.type';
+import { type FlatInboxChannelRoleMaps } from 'src/engine/metadata-modules/flat-inbox-channel-role/types/flat-inbox-channel-role-maps.type';
+import { type FlatInboxChannelRole } from 'src/engine/metadata-modules/flat-inbox-channel-role/types/flat-inbox-channel-role.type';
+import { type UniversalFlatInboxChannelRole } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-inbox-channel-role.type';
 import {
-  type FlatCreateAgentChatChannelRoleAction,
-  type FlatDeleteAgentChatChannelRoleAction,
-  type FlatUpdateAgentChatChannelRoleAction,
-  type UniversalCreateAgentChatChannelRoleAction,
-  type UniversalDeleteAgentChatChannelRoleAction,
-  type UniversalUpdateAgentChatChannelRoleAction,
-} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/agent-chat-channel-role/types/workspace-migration-agent-chat-channel-role-action.type';
+  type FlatCreateInboxChannelRoleAction,
+  type FlatDeleteInboxChannelRoleAction,
+  type FlatUpdateInboxChannelRoleAction,
+  type UniversalCreateInboxChannelRoleAction,
+  type UniversalDeleteInboxChannelRoleAction,
+  type UniversalUpdateInboxChannelRoleAction,
+} from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/builders/inbox-channel-role/types/workspace-migration-inbox-channel-role-action.type';
 import { type FlatSettingsMenuItemMaps } from 'src/engine/metadata-modules/flat-settings-menu-item/types/flat-settings-menu-item-maps.type';
 import { type FlatSettingsMenuItem } from 'src/engine/metadata-modules/flat-settings-menu-item/types/flat-settings-menu-item.type';
 import { type UniversalFlatSettingsMenuItem } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-settings-menu-item.type';
@@ -844,6 +866,22 @@ export type AllFlatEntityTypesByMetadataName = {
     universalFlatEntity: UniversalFlatRolePermissionFlag;
     entity: MetadataEntity<'rolePermissionFlag'>;
   };
+  roleApplication: {
+    flatEntityMaps: FlatRoleApplicationMaps;
+    universalActions: {
+      create: UniversalCreateRoleApplicationAction;
+      update: UniversalUpdateRoleApplicationAction;
+      delete: UniversalDeleteRoleApplicationAction;
+    };
+    flatActions: {
+      create: FlatCreateRoleApplicationAction;
+      update: FlatUpdateRoleApplicationAction;
+      delete: FlatDeleteRoleApplicationAction;
+    };
+    flatEntity: FlatRoleApplication;
+    universalFlatEntity: UniversalFlatRoleApplication;
+    entity: MetadataEntity<'roleApplication'>;
+  };
   permissionFlag: {
     flatEntityMaps: FlatPermissionFlagMaps;
     universalActions: {
@@ -1084,6 +1122,22 @@ export type AllFlatEntityTypesByMetadataName = {
     universalFlatEntity: UniversalFlatEventMetadata;
     entity: MetadataEntity<'eventMetadata'>;
   };
+  trigger: {
+    flatEntityMaps: FlatTriggerMaps;
+    universalActions: {
+      create: UniversalCreateTriggerAction;
+      update: UniversalUpdateTriggerAction;
+      delete: UniversalDeleteTriggerAction;
+    };
+    flatActions: {
+      create: FlatCreateTriggerAction;
+      update: FlatUpdateTriggerAction;
+      delete: FlatDeleteTriggerAction;
+    };
+    flatEntity: FlatTrigger;
+    universalFlatEntity: UniversalFlatTrigger;
+    entity: MetadataEntity<'trigger'>;
+  };
   searchFieldMetadata: {
     flatEntityMaps: FlatSearchFieldMetadataMaps;
     universalActions: {
@@ -1117,35 +1171,35 @@ export type AllFlatEntityTypesByMetadataName = {
     entity: MetadataEntity<'timelineActivityType'>;
   };
   agentChatChannel: {
-    flatEntityMaps: FlatAgentChatChannelMaps;
+    flatEntityMaps: FlatInboxChannelMaps;
     universalActions: {
-      create: UniversalCreateAgentChatChannelAction;
-      update: UniversalUpdateAgentChatChannelAction;
-      delete: UniversalDeleteAgentChatChannelAction;
+      create: UniversalCreateInboxChannelAction;
+      update: UniversalUpdateInboxChannelAction;
+      delete: UniversalDeleteInboxChannelAction;
     };
     flatActions: {
-      create: FlatCreateAgentChatChannelAction;
-      update: FlatUpdateAgentChatChannelAction;
-      delete: FlatDeleteAgentChatChannelAction;
+      create: FlatCreateInboxChannelAction;
+      update: FlatUpdateInboxChannelAction;
+      delete: FlatDeleteInboxChannelAction;
     };
-    flatEntity: FlatAgentChatChannel;
-    universalFlatEntity: UniversalFlatAgentChatChannel;
+    flatEntity: FlatInboxChannel;
+    universalFlatEntity: UniversalFlatInboxChannel;
     entity: MetadataEntity<'agentChatChannel'>;
   };
   agentChatChannelRole: {
-    flatEntityMaps: FlatAgentChatChannelRoleMaps;
+    flatEntityMaps: FlatInboxChannelRoleMaps;
     universalActions: {
-      create: UniversalCreateAgentChatChannelRoleAction;
-      update: UniversalUpdateAgentChatChannelRoleAction;
-      delete: UniversalDeleteAgentChatChannelRoleAction;
+      create: UniversalCreateInboxChannelRoleAction;
+      update: UniversalUpdateInboxChannelRoleAction;
+      delete: UniversalDeleteInboxChannelRoleAction;
     };
     flatActions: {
-      create: FlatCreateAgentChatChannelRoleAction;
-      update: FlatUpdateAgentChatChannelRoleAction;
-      delete: FlatDeleteAgentChatChannelRoleAction;
+      create: FlatCreateInboxChannelRoleAction;
+      update: FlatUpdateInboxChannelRoleAction;
+      delete: FlatDeleteInboxChannelRoleAction;
     };
-    flatEntity: FlatAgentChatChannelRole;
-    universalFlatEntity: UniversalFlatAgentChatChannelRole;
+    flatEntity: FlatInboxChannelRole;
+    universalFlatEntity: UniversalFlatInboxChannelRole;
     entity: MetadataEntity<'agentChatChannelRole'>;
   };
   settingsMenuItem: {
