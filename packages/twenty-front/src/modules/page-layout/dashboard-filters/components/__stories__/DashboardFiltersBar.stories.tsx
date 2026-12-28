@@ -1,6 +1,8 @@
+import { NumberFormat } from '@/localization/constants/NumberFormat';
+import { workspaceMemberFormatPreferencesState } from '@/localization/states/workspaceMemberFormatPreferencesState';
 import { DashboardFiltersBar } from '@/page-layout/dashboard-filters/components/DashboardFiltersBar';
+import { lastDashboardFilterOverridesFamilyState } from '@/page-layout/dashboard-filters/states/lastDashboardFilterOverridesFamilyState';
 import { dashboardFilterEditingIdComponentState } from '@/page-layout/dashboard-filters/states/dashboardFilterEditingIdComponentState';
-import { dashboardFilterOverridesFamilyState } from '@/page-layout/dashboard-filters/states/dashboardFilterOverridesFamilyState';
 import { PageLayoutTestWrapper } from '@/page-layout/hooks/__tests__/PageLayoutTestWrapper';
 import { isDashboardInEditModeComponentState } from '@/page-layout/states/isDashboardInEditModeComponentState';
 import { pageLayoutDraftComponentState } from '@/page-layout/states/pageLayoutDraftComponentState';
@@ -15,8 +17,15 @@ import { toDraftPageLayout } from '@/page-layout/utils/toDraftPageLayout';
 import { PageLayoutSidePanelTargetProvider } from '@/side-panel/pages/page-layout/components/PageLayoutSidePanelTargetProvider';
 import { sidePanelNavigationStackState } from '@/side-panel/states/sidePanelNavigationStackState';
 import { jotaiStore } from '@/ui/utilities/state/jotai/jotaiStore';
-import { type Meta, type StoryObj } from '@storybook/react-vite';
+import {
+  type Decorator,
+  type Meta,
+  type StoryObj,
+} from '@storybook/react-vite';
+import { graphql, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { isDefined } from 'twenty-shared/utils';
+import { MemoryRouter } from 'react-router-dom';
 import { SidePanelPages } from 'twenty-shared/types';
 import { ComponentDecorator } from 'twenty-ui/testing';
 import {
@@ -26,7 +35,10 @@ import {
   PageLayoutWidth,
 } from '~/generated-metadata/graphql';
 import { MOCKED_DATE } from '~/testing/constants/MockedDate';
-import { MemoryRouterDecorator } from '~/testing/decorators/MemoryRouterDecorator';
+import { graphqlMocks } from '~/testing/graphqlMocks';
+import { mockedWorkspaceMemberRecords } from '~/testing/mock-data/generated/data/workspaceMembers/mock-workspaceMembers-data';
+import { MemoryRouterAppNavigatorProvider } from '~/testing/components/MemoryRouterAppNavigatorProvider';
+import { ToastDecorator } from '~/testing/decorators/ToastDecorator';
 import { ObjectMetadataItemsDecorator } from '~/testing/decorators/ObjectMetadataItemsDecorator';
 import { getMockFieldMetadataItemOrThrow } from '~/testing/utils/getMockFieldMetadataItemOrThrow';
 import { getMockObjectMetadataItemOrThrow } from '~/testing/utils/getMockObjectMetadataItemOrThrow';
@@ -95,6 +107,55 @@ const stageFilter: NonNullable<PageLayout['filters']>[number] = {
   ],
 };
 
+const ownerFilter: NonNullable<PageLayout['filters']>[number] = {
+  __typename: 'PageLayoutFilter',
+  id: 'owner',
+  type: PageLayoutFilterType.RELATION,
+  label: 'Owner',
+  icon: null,
+  position: 2,
+  targetObjectMetadataId:
+    getMockObjectMetadataItemOrThrow('workspaceMember').id,
+  defaultValue: {
+    __typename: 'PageLayoutFilterDefaultValue',
+    operand: ViewFilterOperand.IS,
+    value: JSON.stringify({
+      isCurrentWorkspaceMemberSelected: true,
+      selectedRecordIds: [],
+    }),
+  },
+  bindings: [
+    {
+      __typename: 'PageLayoutFilterBinding',
+      id: `owner-${PIPELINE_CHART_ID}`,
+      pageLayoutWidgetId: PIPELINE_CHART_ID,
+      fieldMetadataId: 'owner-field',
+    },
+  ],
+};
+
+const amountFilter: NonNullable<PageLayout['filters']>[number] = {
+  __typename: 'PageLayoutFilter',
+  id: 'amount',
+  type: PageLayoutFilterType.NUMBER,
+  label: 'Amount',
+  icon: null,
+  position: 3,
+  defaultValue: {
+    __typename: 'PageLayoutFilterDefaultValue',
+    operand: ViewFilterOperand.GREATER_THAN_OR_EQUAL,
+    value: '10000',
+  },
+  bindings: [
+    {
+      __typename: 'PageLayoutFilterBinding',
+      id: `amount-${PIPELINE_CHART_ID}`,
+      pageLayoutWidgetId: PIPELINE_CHART_ID,
+      fieldMetadataId: 'amount-field',
+    },
+  ],
+};
+
 const pageLayout: PageLayout = {
   ...makeDraft([
     makeTab(OVERVIEW_TAB_ID, [
@@ -133,13 +194,15 @@ const SAVED_DAY: SavedValue = {
   value: '2020-01-15',
 };
 
-const VIEWER_OVERRIDES = {
-  'reporting-period': {
-    __typename: 'PageLayoutFilterDefaultValue' as const,
-    operand: ViewFilterOperand.IS_IN_FUTURE,
-    value: '',
-  },
-};
+const VIEWER_SEARCH = '?pageLayoutFilter[reporting-period][IS_IN_FUTURE]=';
+
+const SearchMemoryRouterDecorator: Decorator = (Story, { parameters }) => (
+  <MemoryRouter initialEntries={[{ pathname: '/', search: parameters.search }]}>
+    <MemoryRouterAppNavigatorProvider>
+      <Story />
+    </MemoryRouterAppNavigatorProvider>
+  </MemoryRouter>
+);
 
 const setSavedValue = (defaultValue: SavedValue) => {
   jotaiStore.set(
@@ -155,6 +218,72 @@ const setSavedValue = (defaultValue: SavedValue) => {
     },
   );
 };
+
+const nameFilter: NonNullable<PageLayout['filters']>[number] = {
+  __typename: 'PageLayoutFilter',
+  id: 'name',
+  type: PageLayoutFilterType.TEXT,
+  label: 'Name',
+  icon: null,
+  position: 4,
+  defaultValue: {
+    __typename: 'PageLayoutFilterDefaultValue',
+    operand: ViewFilterOperand.CONTAINS,
+    value: 'acme',
+  },
+  bindings: [
+    {
+      __typename: 'PageLayoutFilterBinding',
+      id: `name-${PIPELINE_CHART_ID}`,
+      pageLayoutWidgetId: PIPELINE_CHART_ID,
+      fieldMetadataId: 'name-field',
+    },
+  ],
+};
+
+const visaSponsorshipFilter: NonNullable<PageLayout['filters']>[number] = {
+  __typename: 'PageLayoutFilter',
+  id: 'visa-sponsorship',
+  type: PageLayoutFilterType.BOOLEAN,
+  label: 'Visa sponsorship',
+  icon: null,
+  position: 5,
+  defaultValue: {
+    __typename: 'PageLayoutFilterDefaultValue',
+    operand: ViewFilterOperand.IS,
+    value: 'true',
+  },
+  bindings: [
+    {
+      __typename: 'PageLayoutFilterBinding',
+      id: `visa-sponsorship-${PIPELINE_CHART_ID}`,
+      pageLayoutWidgetId: PIPELINE_CHART_ID,
+      fieldMetadataId: 'visa-sponsorship-field',
+    },
+  ],
+};
+
+const getReportingPeriodValueLabel = (canvasElement: HTMLElement) => {
+  const chip = within(canvasElement).queryByRole('group', {
+    name: 'Reporting period filter',
+  });
+  const [, , valueSegment] = isDefined(chip)
+    ? within(chip).queryAllByRole('button')
+    : [];
+
+  return valueSegment?.textContent ?? null;
+};
+
+const findReportingPeriodValueLabel = (canvasElement: HTMLElement) =>
+  waitFor(() => {
+    const valueLabel = getReportingPeriodValueLabel(canvasElement);
+
+    if (!isDefined(valueLabel)) {
+      throw new Error('The reporting period value is not displayed');
+    }
+
+    return valueLabel;
+  });
 
 const meta: Meta<typeof DashboardFiltersBar> = {
   title: 'Modules/PageLayout/DashboardFilters/DashboardFiltersBar',
@@ -178,7 +307,7 @@ const meta: Meta<typeof DashboardFiltersBar> = {
       </PageLayoutTestWrapper>
     ),
     ComponentDecorator,
-    MemoryRouterDecorator,
+    SearchMemoryRouterDecorator,
     ObjectMetadataItemsDecorator,
   ],
   parameters: {
@@ -191,10 +320,6 @@ const meta: Meta<typeof DashboardFiltersBar> = {
         instanceId: PAGE_LAYOUT_ID,
       }),
       pageLayout,
-    );
-    jotaiStore.set(
-      dashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
-      {},
     );
     jotaiStore.set(
       pageLayoutDraftComponentState.atomFamily({ instanceId: PAGE_LAYOUT_ID }),
@@ -213,6 +338,10 @@ const meta: Meta<typeof DashboardFiltersBar> = {
       null,
     );
     jotaiStore.set(sidePanelNavigationStackState.atom, []);
+    jotaiStore.set(
+      lastDashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
+      {},
+    );
   },
 };
 
@@ -224,8 +353,37 @@ export const ShowsFiltersOfTheActiveTab: Story = {
     const canvas = within(canvasElement);
 
     await canvas.findByText('Reporting period');
-    await canvas.findByText(': Past');
+    await canvas.findByText('is in past');
     expect(canvas.queryByText('Team period')).toBeNull();
+  },
+};
+
+export const RestoresTheLastPicksOfThisTab: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      lastDashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
+      {
+        'reporting-period': {
+          operand: ViewFilterOperand.IS_IN_FUTURE,
+          value: '',
+        },
+      },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await canvas.findByText('is in future');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await canvas.findByText('is in past');
+    expect(
+      jotaiStore.get(
+        lastDashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
+      ),
+    ).toEqual({});
   },
 };
 
@@ -242,22 +400,27 @@ export const ViewerPicksSelectOptionsThenResets: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await canvas.findByText(': Meeting');
-    await userEvent.click(await canvas.findByText('Stage'));
+    await canvas.findByText('Meeting');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Meeting' }),
+    );
     await userEvent.click(
       await body.findByRole('option', { name: 'Proposal' }),
     );
 
-    await canvas.findByText(': Meeting, Proposal');
+    await canvas.findByText('Meeting, Proposal');
 
-    await userEvent.click(await body.findByText('Is'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'is' }));
     await userEvent.click(await body.findByRole('option', { name: 'Is not' }));
 
-    await canvas.findByText(': Not Meeting, Proposal');
-    await userEvent.click(await body.findByRole('button', { name: 'Close' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Reset' }));
+    await canvas.findByText('is not');
+    await canvas.findByText('Meeting, Proposal');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
 
-    await canvas.findByText(': Meeting');
+    await canvas.findByText('Meeting');
   },
 };
 
@@ -274,7 +437,9 @@ export const ViewerSelectOptionsKeepTheFieldOrder: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(await canvas.findByText('Stage'));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Meeting' }),
+    );
     await userEvent.click(
       await body.findByRole('option', { name: 'Proposal' }),
     );
@@ -284,29 +449,401 @@ export const ViewerSelectOptionsKeepTheFieldOrder: Story = {
       await body.findByRole('option', { name: 'No value' }),
     );
 
-    await canvas.findByText(': No value, Meeting, Proposal');
+    await canvas.findByText('No value, Meeting, Proposal');
+  },
+};
+
+export const ViewerPicksAWorkspaceMemberThenResets: Story = {
+  decorators: [ToastDecorator],
+  parameters: {
+    msw: {
+      handlers: [
+        graphql.query('CombinedFindManyRecords', () =>
+          HttpResponse.json({
+            data: {
+              workspaceMembers: {
+                edges: mockedWorkspaceMemberRecords
+                  .filter(({ name }) => name.firstName === 'Tim')
+                  .map((node) => ({ node, cursor: '' })),
+                pageInfo: {
+                  hasNextPage: false,
+                  hasPreviousPage: false,
+                  startCursor: null,
+                  endCursor: null,
+                },
+                totalCount: 1,
+              },
+            },
+          }),
+        ),
+        ...graphqlMocks.handlers,
+      ],
+    },
+  },
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [ownerFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await canvas.findByText('Me');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Me' }));
+    await userEvent.click(await body.findByRole('option', { name: 'Me' }));
+
+    await userEvent.click(
+      await body.findByRole('option', { name: 'Tim Apple' }),
+    );
+
+    await canvas.findByText('Tim Apple');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await canvas.findByText('Me');
+  },
+};
+
+export const RelationFilterKeepsRecordsItCannotFind: Story = {
+  decorators: [ToastDecorator],
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      {
+        ...pageLayout,
+        filters: [
+          {
+            ...ownerFilter,
+            defaultValue: {
+              __typename: 'PageLayoutFilterDefaultValue',
+              operand: ViewFilterOperand.IS,
+              value: JSON.stringify({
+                isCurrentWorkspaceMemberSelected: false,
+                selectedRecordIds: ['20202020-0000-4000-8000-00000000dead'],
+              }),
+            },
+          },
+        ],
+      },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await canvas.findByText('Unknown record');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Unknown record' }),
+    );
+    const me = await body.findByRole('option', { name: 'Me' });
+
+    await userEvent.click(me);
+    await canvas.findByText('Me');
+    expect(
+      canvas.getByRole('button', { name: /^Reset .+ filter$/ }),
+    ).toBeVisible();
+
+    await userEvent.click(me);
+    await canvas.findByText('Unknown record');
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull(),
+    );
+
+    await userEvent.click(
+      await body.findByRole('option', { name: 'Unknown record' }),
+    );
+    await waitFor(() =>
+      expect(canvas.queryByText('Unknown record')).toBeNull(),
+    );
+    expect(
+      canvas.getByRole('button', { name: /^Reset .+ filter$/ }),
+    ).toBeVisible();
+  },
+};
+
+export const ViewerPicksIsEmptyOnARelationFilter: Story = {
+  decorators: [ToastDecorator],
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [ownerFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'is' }));
+    await userEvent.click(
+      await body.findByRole('option', { name: 'Is empty' }),
+    );
+
+    await canvas.findByText('is empty');
+    await waitFor(() =>
+      expect(body.queryByRole('option', { name: 'Me' })).toBeNull(),
+    );
+    expect(body.queryByRole('textbox', { name: /Search/ })).toBeNull();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await canvas.findByText('Me');
+  },
+};
+
+export const ViewerTypesANumberThenResets: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [amountFilter] },
+    );
+
+    const formatPreferences = jotaiStore.get(
+      workspaceMemberFormatPreferencesState.atom,
+    );
+
+    jotaiStore.set(workspaceMemberFormatPreferencesState.atom, {
+      ...formatPreferences,
+      numberFormat: NumberFormat.DOTS_AND_COMMA,
+    });
+
+    return () =>
+      jotaiStore.set(
+        workspaceMemberFormatPreferencesState.atom,
+        formatPreferences,
+      );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    const input = await canvas.findByRole('textbox', {
+      name: 'Amount value',
+    });
+
+    await expect(input).toHaveValue('10.000');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Greater than or equal' }),
+    );
+    await userEvent.click(
+      await body.findByRole('option', { name: 'Less than or equal' }),
+    );
+
+    await canvas.findByText('≤');
+    await userEvent.clear(input);
+    await userEvent.type(input, '1500,5{Enter}');
+
+    await expect(input).toHaveValue('1.500,5');
+    await expect(input).not.toHaveFocus();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await canvas.findByText('≥');
+    await waitFor(() => expect(input).toHaveValue('10.000'));
+  },
+};
+
+export const ViewerTypesTextThenResets: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [nameFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByRole('textbox', { name: 'Name value' });
+
+    await expect(input).toHaveValue('acme');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'globex{Enter}');
+
+    await expect(input).toHaveValue('globex');
+    await expect(input).not.toHaveFocus();
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await waitFor(() => expect(input).toHaveValue('acme'));
+  },
+};
+
+export const ViewerClearsTextSavedWithoutADefault: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [{ ...nameFilter, defaultValue: null }] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByRole('textbox', { name: 'Name value' });
+
+    await userEvent.type(input, 'acme');
+    await canvas.findByRole('button', { name: /^Reset .+ filter$/ });
+
+    await userEvent.clear(input);
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull(),
+    );
+  },
+};
+
+export const ViewerPicksFalseThenAnyThenResets: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [visaSponsorshipFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+
+    await canvas.findByText('True');
+    await expect(canvas.getByRole('button', { name: 'is' })).toBeDisabled();
+    await userEvent.click(await canvas.findByRole('button', { name: 'True' }));
+    await userEvent.click(await body.findByRole('option', { name: 'False' }));
+
+    await canvas.findByText('False');
+    expect(body.queryByRole('option', { name: 'False' })).toBeNull();
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'False' }));
+    await userEvent.click(await body.findByRole('option', { name: 'Any' }));
+
+    await canvas.findByRole('button', { name: 'Any' });
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
+
+    await canvas.findByText('True');
+  },
+};
+
+export const ViewerResetsOneFilterOnly: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [stageFilter, nameFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const input = await canvas.findByRole('textbox', { name: 'Name value' });
+
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, 'globex{Enter}');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Meeting' }),
+    );
+    await userEvent.click(
+      await body.findByRole('option', { name: 'Proposal' }),
+    );
+    await canvas.findByText('Meeting, Proposal');
+    expect(canvas.getByRole('button', { name: 'Reset all' })).toBeVisible();
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Reset Stage filter' }),
+    );
+
+    await canvas.findByRole('button', { name: 'Meeting' });
+    await waitFor(() =>
+      expect(body.queryByRole('option', { name: 'Proposal' })).toBeNull(),
+    );
+    expect(
+      canvas.queryByRole('button', { name: 'Reset Stage filter' }),
+    ).toBeNull();
+    expect(input).toHaveValue('globex');
+    expect(
+      canvas.getByRole('button', { name: 'Reset Name filter' }),
+    ).toBeVisible();
+    expect(canvas.queryByRole('button', { name: 'Reset all' })).toBeNull();
+  },
+};
+
+export const ViewerResetsAllFilters: Story = {
+  beforeEach: () => {
+    jotaiStore.set(
+      pageLayoutPersistedComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      { ...pageLayout, filters: [nameFilter, amountFilter] },
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const nameInput = await canvas.findByRole('textbox', {
+      name: 'Name value',
+    });
+    const amountInput = await canvas.findByRole('textbox', {
+      name: 'Amount value',
+    });
+
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, 'globex{Enter}');
+    expect(canvas.queryByRole('button', { name: 'Reset all' })).toBeNull();
+
+    await userEvent.clear(amountInput);
+    await userEvent.type(amountInput, '500{Enter}');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Reset all' }),
+    );
+
+    await waitFor(() => expect(nameInput).toHaveValue('acme'));
+    expect(amountInput).toHaveValue('10,000');
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
   },
 };
 
 export const ViewerPicksAnotherOperandThenResets: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+
+    expect(
+      canvas.queryByRole('button', { name: 'Customize filter' }),
+    ).toBeNull();
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(await canvas.findByText('Reporting period'));
-    await userEvent.click(await body.findByText('Is in past'));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'is in past' }),
+    );
     await userEvent.click(
       await body.findByRole('option', { name: 'Is today' }),
     );
 
-    await canvas.findByText(': Today');
+    await canvas.findByText('is today');
     expect(jotaiStore.get(sidePanelNavigationStackState.atom)).toEqual([]);
-    await userEvent.click(await body.findByRole('button', { name: 'Close' }));
 
-    await userEvent.click(await canvas.findByRole('button', { name: 'Reset' }));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /^Reset .+ filter$/ }),
+    );
 
-    await canvas.findByText(': Past');
-    expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
+    await canvas.findByText('is in past');
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
   },
 };
 
@@ -315,22 +852,23 @@ export const ViewerGoesBackToTheSavedOperand: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const savedValueLabel = (await canvas.findByText(/^: /)).textContent ?? '';
+    const savedValueLabel = await findReportingPeriodValueLabel(canvasElement);
 
-    await userEvent.click(await canvas.findByText('Reporting period'));
-    await userEvent.click(await body.findByText('Is'));
+    await userEvent.click(await canvas.findByRole('button', { name: 'is' }));
     await userEvent.click(
       await body.findByRole('option', { name: 'Is today' }),
     );
 
-    await canvas.findByText(': Today');
-    await userEvent.click(await body.findByText('Is today'));
+    await canvas.findByText('is today');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'is today' }),
+    );
     await userEvent.click(await body.findByRole('option', { name: 'Is' }));
 
     await waitFor(() =>
-      expect(canvas.getByText(/^: /).textContent).toBe(savedValueLabel),
+      expect(getReportingPeriodValueLabel(canvasElement)).toBe(savedValueLabel),
     );
-    expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
   },
 };
 
@@ -339,9 +877,11 @@ export const ViewerPicksADate: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const savedValueLabel = (await canvas.findByText(/^: /)).textContent ?? '';
+    const savedValueLabel = await findReportingPeriodValueLabel(canvasElement);
 
-    await userEvent.click(await canvas.findByText('Reporting period'));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: savedValueLabel }),
+    );
     await userEvent.click(
       await body.findByRole('gridcell', {
         name: /^Choose Monday, January 20th, 2020/,
@@ -349,9 +889,11 @@ export const ViewerPicksADate: Story = {
     );
 
     await waitFor(() =>
-      expect(canvas.getByText(/^: /).textContent).not.toBe(savedValueLabel),
+      expect(getReportingPeriodValueLabel(canvasElement)).not.toBe(
+        savedValueLabel,
+      ),
     );
-    await canvas.findByRole('button', { name: 'Reset' });
+    await canvas.findByRole('button', { name: /^Reset .+ filter$/ });
   },
 };
 
@@ -361,12 +903,14 @@ export const ViewerClearsTheDate: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await canvas.findByText(/^: /);
-    await userEvent.click(await canvas.findByText('Reporting period'));
+    const savedValueLabel = await findReportingPeriodValueLabel(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: savedValueLabel }),
+    );
     await userEvent.click(await body.findByText('Clear'));
 
-    await canvas.findByRole('button', { name: 'Reset' });
-    expect(canvas.queryByText(/^: /)).toBeNull();
+    await canvas.findByRole('button', { name: /^Reset .+ filter$/ });
+    expect(getReportingPeriodValueLabel(canvasElement)).toBe('Any');
   },
 };
 
@@ -376,25 +920,22 @@ export const FilterWithoutSavedValueTakesTheHighlightedDay: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(await canvas.findByText('Reporting period'));
-    await body.findByText('Is');
-    expect(canvas.queryByText(/^: /)).toBeNull();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Any' }));
 
     await userEvent.click(
       await body.findByRole('gridcell', { selected: true }),
     );
 
-    await canvas.findByText(/^: /);
-    await canvas.findByRole('button', { name: 'Reset' });
+    await waitFor(() =>
+      expect(getReportingPeriodValueLabel(canvasElement)).not.toBe('Any'),
+    );
+    await canvas.findByRole('button', { name: /^Reset .+ filter$/ });
   },
 };
 
 export const EditorChangesTheSavedDefault: Story = {
+  parameters: { search: VIEWER_SEARCH },
   beforeEach: () => {
-    jotaiStore.set(
-      dashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
-      VIEWER_OVERRIDES,
-    );
     jotaiStore.set(
       isDashboardInEditModeComponentState.atomFamily({
         instanceId: PAGE_LAYOUT_ID,
@@ -406,10 +947,17 @@ export const EditorChangesTheSavedDefault: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    await canvas.findByText(': Past');
-    expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
+    await canvas.findByText('is in past');
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
 
-    await userEvent.click(await canvas.findByText('Reporting period'));
+    expect(
+      canvas.getByRole('button', { name: 'Reporting period' }),
+    ).toBeDisabled();
+    expect(jotaiStore.get(sidePanelNavigationStackState.atom)).toEqual([]);
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Customize filter' }),
+    );
     await waitFor(() =>
       expect(jotaiStore.get(sidePanelNavigationStackState.atom)).toEqual([
         expect.objectContaining({
@@ -425,17 +973,24 @@ export const EditorChangesTheSavedDefault: Story = {
         }),
       ),
     ).toBe('reporting-period');
-    await userEvent.click(await body.findByText('Is in past'));
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'is in past' }),
+    );
     await userEvent.click(
       await body.findByRole('option', { name: 'Is today' }),
     );
 
-    await canvas.findByText(': Today');
-    expect(canvas.queryByRole('button', { name: 'Reset' })).toBeNull();
-    expect(
-      jotaiStore.get(
-        dashboardFilterOverridesFamilyState.atomFamily(PAGE_LAYOUT_ID),
-      ),
-    ).toEqual(VIEWER_OVERRIDES);
+    await canvas.findByText('is today');
+    expect(canvas.queryByRole('button', { name: /^Reset/ })).toBeNull();
+
+    jotaiStore.set(
+      isDashboardInEditModeComponentState.atomFamily({
+        instanceId: PAGE_LAYOUT_ID,
+      }),
+      false,
+    );
+
+    await canvas.findByText('is in future');
+    await canvas.findByRole('button', { name: /^Reset .+ filter$/ });
   },
 };

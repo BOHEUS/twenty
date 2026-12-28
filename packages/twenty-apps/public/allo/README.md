@@ -4,38 +4,33 @@
 
 ## What you get
 
-- **Every finished call logged** as a Call, with its direction, status and timing
-- **Both sides matched**: the other person by phone number, your teammate by email
-- **New contacts added**: a caller with no number in Twenty is matched by name to a person without a phone, or added as a new person when you called them
-- **Filed on the record**: each call shows on the person's record, their company and the opportunities they're the point of contact for
-- **No duplicates**: a call sent twice updates the same Call, and deleted calls stay deleted
+- **Every finished call logged** on the person, their company and their
+  opportunities
+- **Recording, transcript and Allo's AI summary** on each recorded call
+- **New contacts created from your calls**, for the calls you choose in settings
+- **Your people and companies in Allo**, once you turn on **Contact sync to
+  Allo** in settings, so it shows who is calling
 
 ## Connect Allo
 
-1. In Allo, open **Settings → API** and create an API key with the **WEBHOOKS_READ_WRITE** scope (needs an Admin or Manager role in Allo). Allo shows the key only once.
-2. In Twenty, open **Settings → Applications → Allo**, click **Add connection** and paste the key.
+1. In Allo, open **Settings → API** and create a key with the
+   **WEBHOOKS_READ_WRITE**, **CONVERSATIONS_READ**, **CRM_READ** and
+   **CRM_WRITE** scopes. You need an Admin or Manager role. Copy the key: Allo
+   shows it only once.
+2. In Twenty, open **Settings → Apps → Allo**, click **Add connection** and
+   paste the key.
 
-Self-hosted? Serve Twenty over HTTPS, then claim the Allo app and install it on its owner workspace: Allo sends every call to that workspace, which passes it on to yours.
+## Billing
 
-## Settings
+**Free to run**: no per-seat or per-call charge.
 
-In **Settings → Applications → Allo → Variables**:
+## Heads up
 
-- **Match callers by name**: on by default
-- **Create contacts**: from calls made (default), calls made and received, or never
+- **Contact sync to Allo overwrites Allo contacts** with the same phone number.
+  It is off by default.
+- **Turning it on updates your people and companies**, which runs any workflow
+  that starts on those updates.
+- **Turn off Allo's own Twenty integration**, or every call is logged twice.
 
-## Not yet
-
-- Recordings, transcripts and AI summaries
-- Tags and summary edits made in Allo after the call
-
-## Development
-
-```bash
-yarn install
-yarn test:unit
-yarn typecheck
-yarn lint
-```
-
-Requires Twenty 2.72 or later, which adds the Call objects.
+Sync rules, limits and self-hosting are covered in the
+[setup guide](https://github.com/twentyhq/twenty/blob/main/packages/twenty-apps/public/allo/SETUP.md).

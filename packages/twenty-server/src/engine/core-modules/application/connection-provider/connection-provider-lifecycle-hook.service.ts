@@ -20,6 +20,7 @@ import {
   type ParsedConnectedAccountFromCallback,
 } from 'src/engine/core-modules/application/connection-provider/utils/parse-connection-callback-result.util';
 import { parseIdentifyAccountResult } from 'src/engine/core-modules/application/connection-provider/utils/parse-identify-account-result.util';
+import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { ExceptionHandlerService } from 'src/engine/core-modules/exception-handler/exception-handler.service';
 import { type LogicFunctionExecuteResult } from 'src/engine/core-modules/logic-function/logic-function-drivers/interfaces/logic-function-driver.interface';
 import { LogicFunctionExecutorService } from 'src/engine/core-modules/logic-function/logic-function-executor/logic-function-executor.service';
@@ -34,6 +35,7 @@ import { MessageQueueService } from 'src/engine/core-modules/message-queue/servi
 import { type FlatLogicFunction } from 'src/engine/metadata-modules/logic-function/types/flat-logic-function.type';
 import { findApplicationFlatLogicFunction } from 'src/engine/metadata-modules/logic-function/utils/find-application-flat-logic-function.util';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
+import { buildSystemAuthContext } from 'src/engine/twenty-orm/utils/build-system-auth-context.util';
 
 type ConnectionLifecycleHook =
   | 'identifyAccount'
@@ -83,14 +85,17 @@ const buildConnectionFlowHookFailedException = ({
   hook,
   provider,
   reason,
+  appErrorMessage,
 }: {
   hook: ConnectionFlowHook;
   provider: Pick<ConnectionLifecycleHookProvider, 'id'>;
   reason: string;
+  appErrorMessage?: string;
 }): ConnectionProviderException =>
   new ConnectionProviderException(
     `${hook} logic function of connection provider ${provider.id} ${reason}`,
     FAILED_LOGIC_FUNCTION_EXCEPTION_CODE_BY_CONNECTION_FLOW_HOOK[hook],
+    { appErrorMessage },
   );
 
 @Injectable()
@@ -212,14 +217,17 @@ export class ConnectionProviderLifecycleHookService {
     provider,
     workspaceId,
     callbackUrl,
+    reconnectingConnection,
   }: {
     provider: Pick<
       CustomConnectionProvider,
       'id' | 'name' | 'applicationId' | 'customConfig'
     >;
     workspaceId: string;
-    callbackUrl: string;
-  }): Promise<string> {
+  } & Pick<
+    AuthorizeConnectionPayload,
+    'callbackUrl' | 'reconnectingConnection'
+  >): Promise<string> {
     const logicFunction = await this.resolveLogicFunctionOrThrow({
       hook: 'authorize',
       logicFunctionUniversalIdentifier:
@@ -232,6 +240,7 @@ export class ConnectionProviderLifecycleHookService {
       connectionProviderId: provider.id,
       connectionProviderName: provider.name,
       callbackUrl,
+      ...(isDefined(reconnectingConnection) && { reconnectingConnection }),
     };
 
     const data = await this.executeConnectionFlowHook({
@@ -337,6 +346,7 @@ export class ConnectionProviderLifecycleHookService {
         logicFunctionId: logicFunction.id,
         workspaceId,
         payload: this.buildPayload({ provider, connectedAccountId }),
+        authContext: buildSystemAuthContext(workspaceId),
         shouldEnforceUsageLimits: false,
         shouldRefuseSuspendedWorkspace: false,
       });
@@ -354,8 +364,7 @@ export class ConnectionProviderLifecycleHookService {
     provider,
     workspaceId,
     connectedAccountId,
-    userId,
-    userWorkspaceId,
+    authContext,
   }: {
     provider: Pick<
       ConnectionProviderEntity,
@@ -366,8 +375,7 @@ export class ConnectionProviderLifecycleHookService {
     >;
     workspaceId: string;
     connectedAccountId: string;
-    userId: string;
-    userWorkspaceId: string;
+    authContext: WorkspaceAuthContext;
   }): Promise<LogicFunctionExecuteResult['data'] | undefined> {
     try {
       const logicFunction = await this.resolveLogicFunction({
@@ -392,8 +400,7 @@ export class ConnectionProviderLifecycleHookService {
         logicFunctionId: logicFunction.id,
         workspaceId,
         payload,
-        userId,
-        userWorkspaceId,
+        authContext,
       });
 
       return isDefined(executionResult.error)
@@ -428,9 +435,15 @@ export class ConnectionProviderLifecycleHookService {
       logicFunctionId,
       workspaceId,
       payload,
+      authContext: buildSystemAuthContext(workspaceId),
       shouldEnforceUsageLimits: true,
-      toException: (reason) =>
-        buildConnectionFlowHookFailedException({ hook, provider, reason }),
+      toException: ({ reason, thrownMessage }) =>
+        buildConnectionFlowHookFailedException({
+          hook,
+          provider,
+          reason,
+          appErrorMessage: thrownMessage,
+        }),
     });
   }
 

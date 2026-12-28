@@ -41,6 +41,28 @@ export const defineRole: DefineEntity<RoleConfig> = (config) => {
     }
   }
 
+  const applicationUniversalIdentifiers = new Set<string>();
+
+  for (const permission of config.applicationPermissions ?? []) {
+    if (!permission.applicationUniversalIdentifier) {
+      errors.push(
+        'Application permission must have an applicationUniversalIdentifier',
+      );
+    } else if (
+      applicationUniversalIdentifiers.has(
+        permission.applicationUniversalIdentifier,
+      )
+    ) {
+      errors.push(
+        `Duplicate application permission for "${permission.applicationUniversalIdentifier}"`,
+      );
+    } else {
+      applicationUniversalIdentifiers.add(
+        permission.applicationUniversalIdentifier,
+      );
+    }
+  }
+
   if (config.fieldPermissions) {
     for (const permission of config.fieldPermissions) {
       if (!permission.objectUniversalIdentifier) {
@@ -151,6 +173,11 @@ export const defineRole: DefineEntity<RoleConfig> = (config) => {
     config: keepEachPermissionFlagOnce(config),
     errors: [...errors, ...validateRecordsPermissions(config)],
     warnings: [
+      ...(isDefined(config.canAccessAllAgentChatChannels)
+        ? [
+            'canAccessAllAgentChatChannels is deprecated. Use canAccessAllInboxChannels instead.',
+          ]
+        : []),
       ...getDeprecatedRecordsPermissionsWarnings({
         label: config.label,
         role: config,
