@@ -8,6 +8,7 @@ import { isObjectMetadataReadOnly } from '@/object-record/read-only/utils/isObje
 import { SettingsObjectRelatedRecordPathsSection } from '@/related-record-paths/components/SettingsObjectRelatedRecordPathsSection';
 import { useHasRelatedRecordPathsEntitlement } from '@/related-record-paths/hooks/useHasRelatedRecordPathsEntitlement';
 import { SettingsAdvancedSections } from '@/settings/advanced-sections/components/SettingsAdvancedSections';
+import { useBillingEntitlementPlanLabel } from '@/settings/billing/hooks/useBillingEntitlementPlanLabel';
 import { SettingsCard } from '@/settings/components/SettingsCard';
 import { SettingsSectionAnchor } from '@/settings/components/SettingsSectionAnchor';
 import { SettingsTextLink } from '@/settings/components/SettingsTextLink';
@@ -20,7 +21,8 @@ import { SETTINGS_OBJECT_DETAIL_PAGE_TABS } from '@/settings/data-model/object-d
 import { SETTINGS_OBJECT_DETAIL_SECTION_IDS } from '@/settings/data-model/object-details/constants/SettingsObjectDetailSectionIds';
 import { SETTINGS_OBJECT_DETAIL_TABS } from '@/settings/data-model/object-details/constants/SettingsObjectDetailTabs';
 import { getSettingsObjectDetailVisibility } from '@/settings/data-model/object-details/utils/getSettingsObjectDetailVisibility';
-import { SettingsDataModelObjectSettingsFormCard } from '@/settings/data-model/objects/forms/components/SettingsDataModelObjectSettingsFormCard';
+import { SettingsDataModelObjectPreviewBanner } from '@/settings/data-model/objects/components/SettingsDataModelObjectPreviewBanner';
+import { SettingsDataModelObjectIdentifiersForm } from '@/settings/data-model/objects/forms/components/SettingsDataModelObjectIdentifiersForm';
 import { OrganizationAdornment } from '@/settings/enterprise/components/OrganizationAdornment';
 import { useSettingsRequiredAccess } from '@/settings/hooks/useSettingsRequiredAccess';
 import {
@@ -45,6 +47,7 @@ import { Section } from 'twenty-ui/components/layout';
 import { IconArchive, IconBolt, IconSearch, IconTrash } from 'twenty-ui/icon';
 import { Button } from 'twenty-ui/primitives/input';
 import { themeCssVariables, useTheme } from 'twenty-ui/theme';
+import { BillingEntitlementKey } from '~/generated-metadata/graphql';
 import { useNavigateSettings } from '~/hooks/useNavigateSettings';
 
 type ObjectSettingsProps = {
@@ -57,6 +60,10 @@ const StyledContentContainer = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${themeCssVariables.spacing[8]};
+`;
+
+const StyledObjectPreview = styled.div`
+  margin-bottom: ${themeCssVariables.spacing[4]};
 `;
 
 const StyledDangerButtonsContainer = styled.div`
@@ -127,6 +134,12 @@ export const ObjectSettings = ({
   const { hasRequiredAccess } = useSettingsRequiredAccess();
   const hasRelatedRecordPathsEntitlement =
     useHasRelatedRecordPathsEntitlement();
+  const relatedRecordsPlanLabel = useBillingEntitlementPlanLabel(
+    BillingEntitlementKey.RLS,
+  );
+  const validationRulesPlanLabel = useBillingEntitlementPlanLabel(
+    BillingEntitlementKey.VALIDATION_RULES,
+  );
 
   const apiNamesSectionTitle = t`API names`;
   const translationsSectionTitle = t`Translations`;
@@ -172,6 +185,11 @@ export const ObjectSettings = ({
           title={t`About`}
           description={t`Name in both singular (e.g., 'Invoice') and plural (e.g., 'Invoices') forms.`}
         />
+        <StyledObjectPreview>
+          <SettingsDataModelObjectPreviewBanner
+            objectMetadataItem={objectMetadataItem}
+          />
+        </StyledObjectPreview>
         <SettingsUpdateDataModelObjectAboutForm
           objectMetadataItem={objectMetadataItem}
           formConfig={aboutFormConfig}
@@ -183,7 +201,7 @@ export const ObjectSettings = ({
           title={t`Options`}
           description={t`Choose the fields that will identify your records`}
         />
-        <SettingsDataModelObjectSettingsFormCard
+        <SettingsDataModelObjectIdentifiersForm
           objectMetadataItem={objectMetadataItem}
         />
       </Section.Root>
@@ -215,7 +233,11 @@ export const ObjectSettings = ({
                     </SettingsTextLink>
                   </Trans>
                 }
-                actions={<OrganizationAdornment />}
+                actions={
+                  <OrganizationAdornment
+                    entitlementKey={BillingEntitlementKey.RLS}
+                  />
+                }
               />
               {hasRelatedRecordPathsEntitlement ? (
                 <SettingsObjectRelatedRecordPathsSection
@@ -224,7 +246,8 @@ export const ObjectSettings = ({
                 />
               ) : (
                 <SettingsEnterpriseFeatureGateCard
-                  description={t`Upgrade to Organization to set related records.`}
+                  entitlementKey={BillingEntitlementKey.RLS}
+                  description={t`Upgrade to ${relatedRecordsPlanLabel} to set related records.`}
                 />
               )}
             </Section.Root>
@@ -242,7 +265,11 @@ export const ObjectSettings = ({
                 ].label,
               )}
               description={t`Block records that break your rules, like an opportunity marked Won with no amount. Checked on every save.`}
-              actions={<OrganizationAdornment />}
+              actions={
+                <OrganizationAdornment
+                  entitlementKey={BillingEntitlementKey.VALIDATION_RULES}
+                />
+              }
             />
             {hasValidationRulesEntitlement ? (
               <SettingsObjectValidationRulesSection
@@ -251,7 +278,8 @@ export const ObjectSettings = ({
               />
             ) : (
               <SettingsEnterpriseFeatureGateCard
-                description={t`Upgrade to Organization to set validation rules.`}
+                entitlementKey={BillingEntitlementKey.VALIDATION_RULES}
+                description={t`Upgrade to ${validationRulesPlanLabel} to set validation rules.`}
               />
             )}
           </Section.Root>

@@ -1,3 +1,4 @@
+import { aiRunScopeSchema } from '@/application/aiRunScopeSchema';
 import { getRowLevelPermissionRuleUniversalIdentifier } from '@/application/deterministic-identifier/get-row-level-permission-rule-universal-identifier.util';
 import { type LegacyCompliantRoleManifest } from '@/application/roleManifestType';
 import { normalizeLegacyCompliantRoleManifest } from '@/application/utils/normalizeLegacyCompliantRoleManifest';
@@ -26,6 +27,37 @@ const NO_ALL_RECORDS_PERMISSIONS = {
 };
 
 describe('normalizeLegacyCompliantRoleManifest', () => {
+  it('reads the deprecated inbox key and lets the current one win', () => {
+    expect(
+      normalize({ canAccessAllAgentChatChannels: true })
+        .canAccessAllInboxChannels,
+    ).toBe(true);
+    expect(
+      normalize({ canAccessAllInboxChannels: false }).canAccessAllInboxChannels,
+    ).toBe(false);
+    expect(
+      normalize({
+        canAccessAllAgentChatChannels: false,
+        canAccessAllInboxChannels: true,
+      }),
+    ).not.toHaveProperty('canAccessAllAgentChatChannels');
+    expect(
+      normalize({
+        canAccessAllAgentChatChannels: false,
+        canAccessAllInboxChannels: true,
+      }).canAccessAllInboxChannels,
+    ).toBe(true);
+  });
+
+  it('excludes inbox access from AI run scopes', () => {
+    expect(() =>
+      aiRunScopeSchema.parse({ canAccessAllInboxChannels: true }),
+    ).toThrow();
+    expect(() =>
+      aiRunScopeSchema.parse({ canAccessAllAgentChatChannels: true }),
+    ).toThrow();
+  });
+
   it('should leave a role already written with recordsPermissions as it is', () => {
     const recordsPermissions = {
       canReadAllRecords: true,
