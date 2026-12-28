@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { WorkspaceMigrationRunnerActionHandler } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-runner/interfaces/workspace-migration-runner-action-handler-service.interface';
 
@@ -40,7 +40,7 @@ export class CreateRoleTargetActionHandlerService extends WorkspaceMigrationRunn
   }: WorkspaceMigrationActionRunnerArgs<UniversalCreateRoleTargetAction>): Promise<FlatCreateRoleTargetAction> {
     const [universalFlatEntity] = action.flatEntities;
 
-    const { roleId, agentId, webhookId } =
+    const { roleId, agentId, webhookId, workflowId } =
       resolveUniversalRelationIdentifiersToIds({
         flatEntityMaps: allFlatEntityMaps,
         metadataName: action.metadataName,
@@ -61,6 +61,7 @@ export class CreateRoleTargetActionHandlerService extends WorkspaceMigrationRunn
           roleId,
           agentId,
           webhookId,
+          workflowId,
           targetApplicationId: await this.resolveTargetApplicationId({
             workspaceId,
             targetApplicationUniversalIdentifier:
@@ -70,7 +71,7 @@ export class CreateRoleTargetActionHandlerService extends WorkspaceMigrationRunn
           id:
             action.createdEntityIdByUniversalIdentifier?.[
               universalFlatEntity.universalIdentifier
-            ] ?? v4(),
+            ] ?? v7(),
           workspaceId,
           ...emptyUniversalForeignKeyAggregators,
         },

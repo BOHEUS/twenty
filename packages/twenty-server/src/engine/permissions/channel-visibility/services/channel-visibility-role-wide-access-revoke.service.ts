@@ -7,7 +7,7 @@ import {
   RowLevelPermissionPredicateOperand,
 } from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { fromRoleManifestToUniversalFlatRecordsPermissionsOrThrow } from 'src/engine/core-modules/application/application-manifest/converters/from-role-manifest-to-universal-flat-records-permissions.util';
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
@@ -72,13 +72,11 @@ export class ChannelVisibilityRoleWideAccessRevokeService {
     private readonly channelVisibilityRuleSyncSchedulerService: ChannelVisibilityRuleSyncSchedulerService,
   ) {}
 
-  async findChannelRecordPredicateGroupIds(
-    workspaceId: string,
-  ): Promise<string[]> {
-    const { flatRoleMaps, flatRowLevelPermissionPredicateGroupMaps } =
+  async findChannelRecordRuleIds(workspaceId: string): Promise<string[]> {
+    const { flatRoleMaps, flatRowLevelPermissionRuleMaps } =
       await this.workspaceCacheService.getOrRecompute(workspaceId, [
         'flatRoleMaps',
-        'flatRowLevelPermissionPredicateGroupMaps',
+        'flatRowLevelPermissionRuleMaps',
       ]);
 
     return Object.values(flatRoleMaps.byUniversalIdentifier)
@@ -86,11 +84,11 @@ export class ChannelVisibilityRoleWideAccessRevokeService {
       .flatMap(({ universalIdentifier: roleUniversalIdentifier }) =>
         CHANNEL_RECORD_RULE_UNIVERSAL_IDENTIFIER_SEEDS.map(
           (ruleUniversalIdentifierSeed) =>
-            flatRowLevelPermissionPredicateGroupMaps.byUniversalIdentifier[
+            flatRowLevelPermissionRuleMaps.byUniversalIdentifier[
               getChannelRecordRuleUniversalIdentifier({
                 ruleUniversalIdentifierSeed,
                 roleUniversalIdentifier,
-                kind: 'group',
+                kind: 'rule',
               })
             ]?.id,
         ),
@@ -183,7 +181,7 @@ export class ChannelVisibilityRoleWideAccessRevokeService {
 
         if (!isDefined(existingObjectPermission)) {
           operations.flatEntityToCreate.push({
-            id: v4(),
+            id: v7(),
             universalIdentifier: getObjectPermissionUniversalIdentifier({
               applicationUniversalIdentifier,
               roleUniversalIdentifier,
@@ -201,11 +199,16 @@ export class ChannelVisibilityRoleWideAccessRevokeService {
         }
 
         const isAlreadyRevoked =
-          existingObjectPermission.canReadObjectRecords === false &&
-          existingObjectPermission.canCreateObjectRecords === false &&
-          existingObjectPermission.canUpdateObjectRecords === false &&
-          existingObjectPermission.canSoftDeleteObjectRecords === false &&
-          existingObjectPermission.canDestroyObjectRecords === false;
+          isDefined(existingObjectPermission.canReadObjectRecords) &&
+          !existingObjectPermission.canReadObjectRecords &&
+          isDefined(existingObjectPermission.canCreateObjectRecords) &&
+          !existingObjectPermission.canCreateObjectRecords &&
+          isDefined(existingObjectPermission.canUpdateObjectRecords) &&
+          !existingObjectPermission.canUpdateObjectRecords &&
+          isDefined(existingObjectPermission.canSoftDeleteObjectRecords) &&
+          !existingObjectPermission.canSoftDeleteObjectRecords &&
+          isDefined(existingObjectPermission.canDestroyObjectRecords) &&
+          !existingObjectPermission.canDestroyObjectRecords;
 
         if (!isAlreadyRevoked) {
           operations.flatEntityToUpdate.push({

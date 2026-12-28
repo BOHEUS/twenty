@@ -9,16 +9,12 @@ import {
   type LegacyRowLevelPermissionPredicateGroupManifest,
   type RowLevelPermissionRuleManifest,
 } from '@/application/roleManifestType';
+import { buildRecordsPermissions } from '@/application/utils/buildRecordsPermissions';
+import { resolveCreateGrant } from '@/application/utils/resolveCreateGrant';
 import { nestRowLevelPermissionRuleManifests } from '@/application/utils/nestRowLevelPermissionRuleManifests';
 import { isDefined } from '@/utils/validation/isDefined';
 
-const NO_ALL_RECORDS_PERMISSIONS = {
-  canReadAllRecords: false,
-  canCreateAllRecords: false,
-  canUpdateAllRecords: false,
-  canSoftDeleteAllRecords: false,
-  canDestroyAllRecords: false,
-} satisfies Required<AllRecordsPermissionsManifest>;
+const NO_ALL_RECORDS_PERMISSIONS = buildRecordsPermissions(() => false);
 
 const pickDefinedAllRecordsPermissions = ({
   canReadAllRecords,
@@ -115,6 +111,8 @@ export const normalizeLegacyCompliantRoleManifest = ({
   >;
 }): RoleManifest => {
   const {
+    canAccessAllAgentChatChannels,
+    canAccessAllInboxChannels,
     recordsPermissions = {},
     canReadAllObjectRecords,
     canUpdateAllObjectRecords,
@@ -126,6 +124,8 @@ export const normalizeLegacyCompliantRoleManifest = ({
     rowLevelPermissionPredicates: predicates = [],
     ...roleWithoutRecordsPermissions
   } = role;
+  const canAccessAllChannels =
+    canAccessAllInboxChannels ?? canAccessAllAgentChatChannels;
   const allRecordsPermissions = pickDefinedAllRecordsPermissions({
     canReadAllRecords:
       recordsPermissions.canReadAllRecords ?? canReadAllObjectRecords,
@@ -259,8 +259,7 @@ export const normalizeLegacyCompliantRoleManifest = ({
           action: 'canReadObjectRecords',
         }),
         canCreateRecords:
-          object.canCreateAllRecords ??
-          object.canUpdateAllRecords ??
+          resolveCreateGrant(object) ??
           allRecordsPermissions.canCreateAllRecords ??
           canUpdateRecords,
         canUpdateRecords,
@@ -317,6 +316,9 @@ export const normalizeLegacyCompliantRoleManifest = ({
 
   return {
     ...roleWithoutRecordsPermissions,
+    ...(isDefined(canAccessAllChannels)
+      ? { canAccessAllInboxChannels: canAccessAllChannels }
+      : {}),
     recordsPermissions: {
       ...allRecordsPermissions,
       objects: [...objectByUniversalIdentifier.values()],

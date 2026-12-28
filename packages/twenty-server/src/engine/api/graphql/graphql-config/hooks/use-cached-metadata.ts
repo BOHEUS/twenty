@@ -14,12 +14,13 @@ export type CachedOperationConfig = {
 export type CacheMetadataPluginConfig = {
   // oxlint-disable-next-line typescript/no-explicit-any
   cacheGetter: (key: string) => any;
-  cacheSetter: (key: string, value: unknown) => void;
+  cacheSetter: (key: string, value: unknown) => Promise<void>;
   operationsToCache: Record<string, CachedOperationConfig>;
   dependencyHashGetter: (
     workspaceId: string,
     cacheKeyNames: WorkspaceCacheOrDerivedCacheKeyName[],
   ) => Promise<string>;
+  onCacheMiss: (workspaceId: string) => Promise<void>;
 };
 
 export function useCachedMetadata(
@@ -167,6 +168,8 @@ export function useCachedMetadata(
 
         return endResponse(earlyResponse);
       }
+
+      await config.onCacheMiss(workspaceId);
     },
     onResponse: async ({ response, serverContext }) => {
       const request = serverContext.req;
@@ -204,7 +207,9 @@ export function useCachedMetadata(
           return;
         }
 
-        config.cacheSetter(cacheKey, responseBody);
+        config
+          .cacheSetter(cacheKey, responseBody)
+          .catch((error) => Sentry.captureException(error));
       }
     },
   };
