@@ -1,4 +1,4 @@
-export const APP_DISPLAY_NAME = 'Messenger';
+export const APP_DISPLAY_NAME = 'Messenger Business';
 export const APP_DESCRIPTION =
   'Read and answer Facebook Messenger conversations of your Pages in Twenty';
 export const APPLICATION_UNIVERSAL_IDENTIFIER =

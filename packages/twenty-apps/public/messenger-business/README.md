@@ -1,4 +1,4 @@
-# Messenger for Twenty
+# Messenger Business for Twenty
 
 Brings the Facebook Messenger conversations of your Pages into Twenty and lets you answer them from Twenty.
 
