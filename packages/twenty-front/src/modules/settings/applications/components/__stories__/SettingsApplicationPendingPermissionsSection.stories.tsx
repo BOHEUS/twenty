@@ -47,7 +47,17 @@ const meta: Meta<typeof SettingsApplicationPendingPermissionsSection> = {
       },
       canUpdateAllSettings: false,
       canAccessAllTools: true,
-      canAccessAllAgentChatChannels: false,
+      canAccessAllInboxChannels: false,
+      canAccessAllApplications: false,
+      applicationPermissions: [
+        {
+          __typename: 'ApplicationPendingApplicationPermission',
+          applicationUniversalIdentifier:
+            '20202020-6a7b-4c3d-8e4f-000000000003',
+          canAccessApplication: true,
+          canAccessAllPermissionFlags: false,
+        },
+      ],
       permissionFlagUniversalIdentifiers: [SystemPermissionFlag.WORKFLOWS],
     },
   },

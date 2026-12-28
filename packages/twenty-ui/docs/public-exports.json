@@ -97,7 +97,9 @@
       "ShouldExpandNodeInitiallyProps": "components/data-display/JsonTree/types/ShouldExpandNodeInitiallyProps",
       "StackIconProps": "components/data-display/StackIcon/types/StackIconProps",
       "TextLinkProps": "components/data-display/TextLink/types/TextLinkProps",
-      "TintedIconTileProps": "components/data-display/TintedIconTile/types/TintedIconTileProps"
+      "TintedIconTileProps": "components/data-display/TintedIconTile/types/TintedIconTileProps",
+      "TintedIconTileShape": "components/data-display/TintedIconTile/types/TintedIconTileShape",
+      "TintedIconTileSize": "components/data-display/TintedIconTile/types/TintedIconTileSize"
     }
   },
   "components/feedback": {
@@ -105,7 +107,9 @@
     "values": {
       "ApprovalCard": "components/feedback/ApprovalCard/ApprovalCard",
       "Callout": "components/feedback/Callout/Callout",
+      "ErrorState": "components/feedback/ErrorState/ErrorState",
       "InlineBanner": "components/feedback/InlineBanner/InlineBanner",
+      "SkeletonLine": "components/feedback/SkeletonLine/SkeletonLine",
       "Toast": "components/feedback/Toast/Toast",
       "Toaster": "components/feedback/Toaster/Toaster",
       "ToastProvider": "components/feedback/Toast/ToastProvider",
@@ -113,6 +117,7 @@
     },
     "types": {
       "ApprovalCardContentVariant": "components/feedback/ApprovalCard/types/ApprovalCardContentVariant",
+      "ApprovalCardHeightLimitProps": "components/feedback/ApprovalCard/types/ApprovalCardHeightLimitProps",
       "ApprovalCardProps": "components/feedback/ApprovalCard/types/ApprovalCardProps",
       "CalloutActionProps": "components/feedback/Callout/types/CalloutActionProps",
       "CalloutColor": "components/feedback/Callout/types/CalloutColor",
@@ -122,6 +127,7 @@
       "CalloutVariant": "components/feedback/Callout/types/CalloutVariant",
       "InlineBannerLayout": "components/feedback/InlineBanner/types/InlineBannerLayout",
       "InlineBannerProps": "components/feedback/InlineBanner/types/InlineBannerProps",
+      "SkeletonLineProps": "components/feedback/SkeletonLine/types/SkeletonLineProps",
       "ToasterProps": "components/feedback/Toaster/types/ToasterProps",
       "ToastNotification": "components/feedback/Toast/types/ToastNotification",
       "ToastOptions": "components/feedback/Toast/types/ToastOptions",
@@ -138,6 +144,7 @@
       "CurrencyPicker": "components/input/CurrencyPicker/CurrencyPicker",
       "DatePicker": "components/input/DatePicker/DatePicker",
       "EmojiPicker": "components/input/EmojiPicker/EmojiPicker",
+      "FilterChip": "components/input/FilterChip/FilterChip",
       "FormFieldRow": "components/input/FormFieldRow/FormFieldRow",
       "IconButton": "components/input/IconButton/IconButton",
       "ImageInput": "components/input/ImageInput/ImageInput",
@@ -148,7 +155,10 @@
       "PhoneCountryPicker": "components/input/PhoneCountryPicker/PhoneCountryPicker",
       "ReactionButton": "components/input/ReactionButton/ReactionButton",
       "SearchInput": "components/input/SearchInput/SearchInput",
-      "SegmentedControl": "components/input/SegmentedControl/SegmentedControl"
+      "SegmentedControl": "components/input/SegmentedControl/SegmentedControl",
+      "SelectInput": "components/input/SelectInput/SelectInput",
+      "TextArea": "components/input/TextArea/TextArea",
+      "TextInput": "components/input/TextInput/TextInput"
     },
     "types": {
       "CountryChoice": "components/input/CountrySelect/types/CountryChoice",
@@ -167,6 +177,10 @@
       "DatePickerHeaderProps": "components/input/DatePicker/types/DatePickerHeaderProps",
       "DatePickerProps": "components/input/DatePicker/types/DatePickerProps",
       "EmojiPickerProps": "components/input/EmojiPicker/types/EmojiPickerProps",
+      "FilterChipActionProps": "components/input/FilterChip/types/FilterChipActionProps",
+      "FilterChipInputProps": "components/input/FilterChip/types/FilterChipInputProps",
+      "FilterChipRootProps": "components/input/FilterChip/types/FilterChipRootProps",
+      "FilterChipSegmentProps": "components/input/FilterChip/types/FilterChipSegmentProps",
       "FormFieldRowProps": "components/input/FormFieldRow/types/FormFieldRowProps",
       "IconButtonProps": "components/input/IconButton/types/IconButtonProps",
       "IconButtonSize": "components/input/IconButton/types/IconButtonSize",
@@ -184,7 +198,11 @@
       "SegmentedControlOption": "components/input/SegmentedControl/types/SegmentedControlOption",
       "SegmentedControlProps": "components/input/SegmentedControl/types/SegmentedControlProps",
       "SegmentedControlSize": "components/input/SegmentedControl/types/SegmentedControlSize",
-      "SegmentedControlVariant": "components/input/SegmentedControl/types/SegmentedControlVariant"
+      "SegmentedControlVariant": "components/input/SegmentedControl/types/SegmentedControlVariant",
+      "SelectInputOption": "components/input/SelectInput/types/SelectInputOption",
+      "SelectInputProps": "components/input/SelectInput/types/SelectInputProps",
+      "TextAreaProps": "components/input/TextArea/types/TextAreaProps",
+      "TextInputProps": "components/input/TextInput/types/TextInputProps"
     }
   },
   "components/layout": {
@@ -353,6 +371,7 @@
       "IconCheckbox": "icon/components/TablerIcons",
       "IconChecks": "icon/components/TablerIcons",
       "IconChevronDown": "icon/components/TablerIcons",
+      "ExpansionChevron": "icon/components/ExpansionChevron",
       "IconChevronLeft": "icon/components/TablerIcons",
       "IconChevronRight": "icon/components/TablerIcons",
       "IconChevronRightPipe": "icon/components/TablerIcons",
@@ -453,6 +472,7 @@
       "IconDecimal": "icon/components/TablerIcons",
       "IconDeviceDesktop": "icon/components/TablerIcons",
       "IconDeviceFloppy": "icon/components/TablerIcons",
+      "IconDeviceMobile": "icon/components/TablerIcons",
       "IconDoorEnter": "icon/components/TablerIcons",
       "IconDotsVertical": "icon/components/TablerIcons",
       "IconDownload": "icon/components/TablerIcons",

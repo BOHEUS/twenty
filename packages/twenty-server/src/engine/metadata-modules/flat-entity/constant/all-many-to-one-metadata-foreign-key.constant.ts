@@ -76,7 +76,7 @@ export const ALL_MANY_TO_ONE_METADATA_FOREIGN_KEY = {
     pageLayout: {
       foreignKey: 'pageLayoutId',
     },
-    agentChatChannel: {
+    inboxChannel: {
       foreignKey: 'agentChatChannelId',
     },
     workflow: {
@@ -198,6 +198,9 @@ export const ALL_MANY_TO_ONE_METADATA_FOREIGN_KEY = {
     webhook: {
       foreignKey: 'webhookId',
     },
+    workflow: {
+      foreignKey: 'workflowId',
+    },
     targetApplication: null,
     workspace: null,
     application: null,
@@ -211,6 +214,14 @@ export const ALL_MANY_TO_ONE_METADATA_FOREIGN_KEY = {
     permissionFlag: {
       foreignKey: 'permissionFlagId',
     },
+  },
+  roleApplication: {
+    workspace: null,
+    application: null,
+    role: {
+      foreignKey: 'roleId',
+    },
+    authorizedApplication: null,
   },
   permissionFlag: {
     workspace: null,
@@ -272,6 +283,9 @@ export const ALL_MANY_TO_ONE_METADATA_FOREIGN_KEY = {
     },
     fieldMetadata: {
       foreignKey: 'fieldMetadataId',
+    },
+    targetObjectMetadata: {
+      foreignKey: 'targetObjectMetadataId',
     },
     application: null,
   },
@@ -411,6 +425,19 @@ export const ALL_MANY_TO_ONE_METADATA_FOREIGN_KEY = {
   eventMetadata: {
     workspace: null,
     application: null,
+  },
+  trigger: {
+    workspace: null,
+    application: null,
+    logicFunction: {
+      foreignKey: 'logicFunctionId',
+    },
+    agent: {
+      foreignKey: 'agentId',
+    },
+    workflow: {
+      foreignKey: 'workflowId',
+    },
   },
   timelineActivityType: {
     workspace: null,

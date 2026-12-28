@@ -2,7 +2,7 @@ import { useLingui } from '@lingui/react/macro';
 import { isNonEmptyString } from '@sniptt/guards';
 import { useEffect } from 'react';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 } from 'uuid';
+import { v7 } from 'uuid';
 
 import { coreAgentDraftRoleFamilyState } from '@/object-core/agents/states/coreAgentDraftRoleFamilyState';
 import { coreAgentInitialDraftRoleFamilyState } from '@/object-core/agents/states/coreAgentInitialDraftRoleFamilyState';
@@ -43,7 +43,7 @@ export const CoreAgentNewRoleDraftEffect = ({
 
   useEffect(() => {
     if (!isNonEmptyString(coreAgentNewRoleId)) {
-      setCoreAgentNewRoleId(v4());
+      setCoreAgentNewRoleId(v7());
 
       return;
     }
@@ -61,10 +61,9 @@ export const CoreAgentNewRoleDraftEffect = ({
     });
     const roleDescription = t`Role for ${agentLabel} agent`;
 
-    if (coreAgentDraftRole.id !== coreAgentNewRoleId) {
+    if (coreAgentDraftRole.universalIdentifier !== coreAgentNewRoleId) {
       const newRole = buildCoreAgentNewRole({
         roleId: coreAgentNewRoleId,
-        agent,
         label: roleLabel,
         description: roleDescription,
       });
@@ -95,7 +94,7 @@ export const CoreAgentNewRoleDraftEffect = ({
     );
   }, [
     agent,
-    coreAgentDraftRole.id,
+    coreAgentDraftRole.universalIdentifier,
     coreAgentDraftRole.label,
     coreAgentNewRoleId,
     setCoreAgentDraftRole,
