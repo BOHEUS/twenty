@@ -1,7 +1,11 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 
-import { isSnakeCaseToolName, type ToolCategory } from 'twenty-shared/ai';
+import {
+  humanizeToolName,
+  isSnakeCaseToolName,
+  type ToolCategory,
+} from 'twenty-shared/ai';
 import { isDefined } from 'twenty-shared/utils';
 
 import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
@@ -16,7 +20,7 @@ import { type ToolIndexEntry } from 'src/engine/core-modules/tool-provider/types
 import { buildInvalidToolArgumentsOutput } from 'src/engine/core-modules/tool/utils/build-invalid-tool-arguments-output.util';
 import { buildToolInputJsonSchemaOrThrow } from 'src/engine/core-modules/tool-provider/utils/build-tool-input-json-schema-or-throw.util';
 import { buildToolNotAvailableOutput } from 'src/engine/core-modules/tool-provider/utils/build-tool-not-available-output.util';
-import { humanizeToolName } from 'src/engine/core-modules/tool-provider/utils/humanize-tool-name.util';
+import { assertStrictToolInputSchemaOrThrow } from 'src/engine/core-modules/tool-provider/utils/assert-strict-tool-input-schema-or-throw.util';
 import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.type';
 import { AccessPolicyService } from 'src/engine/guards/access-policy/access-policy.service';
 import { type ToolAccessPolicyVerdict } from 'src/engine/guards/types/tool-access-policy-verdict.type';
@@ -215,6 +219,11 @@ export class DefinedToolRegistryService implements OnModuleInit {
     if (this.definedToolsByName.has(name)) {
       throw new Error(`@DefineTool "${name}" is declared more than once`);
     }
+
+    assertStrictToolInputSchemaOrThrow({
+      toolName: name,
+      inputSchema: instance.inputSchema,
+    });
 
     const inputJsonSchema = buildToolInputJsonSchemaOrThrow({
       toolName: name,

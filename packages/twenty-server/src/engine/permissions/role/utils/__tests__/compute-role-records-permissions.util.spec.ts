@@ -42,6 +42,7 @@ const buildPredicate = ({
   rowLevelPermissionRuleId: string;
 }): RoleDefinition['rowLevelPermissionPredicates'][number] => ({
   id,
+  universalIdentifier: id,
   roleId: 'role-id',
   objectMetadataId: OBJECT_METADATA_ID,
   fieldMetadataId: 'filtered-field-id',
@@ -64,6 +65,7 @@ const buildPredicateGroup = ({
   rowLevelPermissionRuleId: string;
 }): RoleDefinition['rowLevelPermissionPredicateGroups'][number] => ({
   id,
+  universalIdentifier: id,
   roleId: 'role-id',
   objectMetadataId: OBJECT_METADATA_ID,
   parentRowLevelPermissionPredicateGroupId: parentId,
@@ -452,8 +454,7 @@ describe('computeRoleRecordsPermissions on chat threads', () => {
         {
           id: OBJECT_METADATA_ID,
           isSystem: true,
-          universalIdentifier:
-            STANDARD_OBJECTS.agentChatThread.universalIdentifier,
+          universalIdentifier: STANDARD_OBJECTS.inboxThread.universalIdentifier,
           labelIdentifierFieldMetadataId: null,
         },
       ],

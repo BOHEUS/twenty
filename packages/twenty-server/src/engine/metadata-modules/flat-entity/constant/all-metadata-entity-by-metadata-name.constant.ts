@@ -1,5 +1,5 @@
-import { AgentChatChannelRoleEntity } from 'src/engine/metadata-modules/agent-chat-channel/entities/agent-chat-channel-role.entity';
-import { AgentChatChannelEntity } from 'src/engine/metadata-modules/agent-chat-channel/entities/agent-chat-channel.entity';
+import { InboxChannelRoleEntity } from 'src/engine/metadata-modules/inbox-channel/entities/inbox-channel-role.entity';
+import { InboxChannelEntity } from 'src/engine/metadata-modules/inbox-channel/entities/inbox-channel.entity';
 import { WorkflowVersionEntity } from 'src/engine/core-modules/workflow/entities/workflow-version.entity';
 import { WorkflowEntity } from 'src/engine/core-modules/workflow/entities/workflow.entity';
 import { type AllMetadataName } from 'twenty-shared/metadata';
@@ -7,6 +7,7 @@ import { type EntityTarget, type ObjectLiteral } from 'typeorm';
 
 import { ConnectionProviderEntity } from 'src/engine/core-modules/application/connection-provider/connection-provider.entity';
 import { MessagingProviderEntity } from 'src/engine/metadata-modules/messaging-provider/entities/messaging-provider.entity';
+import { TriggerEntity } from 'src/engine/metadata-modules/trigger/entities/trigger.entity';
 import { EventMetadataEntity } from 'src/engine/metadata-modules/event-metadata/entities/event-metadata.entity';
 import { AgentEntity } from 'src/engine/metadata-modules/ai/ai-agent/entities/agent.entity';
 import { ApplicationVariableEntity } from 'src/engine/core-modules/application/application-variable/application-variable.entity';
@@ -26,6 +27,7 @@ import { PageLayoutFilterBindingEntity } from 'src/engine/metadata-modules/page-
 import { PageLayoutWidgetEntity } from 'src/engine/metadata-modules/page-layout-widget/entities/page-layout-widget.entity';
 import { PageLayoutEntity } from 'src/engine/metadata-modules/page-layout/entities/page-layout.entity';
 import { PermissionFlagEntity } from 'src/engine/metadata-modules/permission-flag/permission-flag.entity';
+import { RoleApplicationEntity } from 'src/engine/metadata-modules/role-application/role-application.entity';
 import { RolePermissionFlagEntity } from 'src/engine/metadata-modules/role-permission-flag/role-permission-flag.entity';
 import { RoleTargetEntity } from 'src/engine/metadata-modules/role-target/role-target.entity';
 import { RoleEntity } from 'src/engine/metadata-modules/role/role.entity';
@@ -77,6 +79,7 @@ export const ALL_METADATA_ENTITY_BY_METADATA_NAME = {
   commandMenuItem: CommandMenuItemEntity,
   navigationMenuItem: NavigationMenuItemEntity,
   rolePermissionFlag: RolePermissionFlagEntity,
+  roleApplication: RoleApplicationEntity,
   permissionFlag: PermissionFlagEntity,
   webhook: WebhookEntity,
   mcpServer: McpServerEntity,
@@ -85,6 +88,7 @@ export const ALL_METADATA_ENTITY_BY_METADATA_NAME = {
   connectionProvider: ConnectionProviderEntity,
   messagingProvider: MessagingProviderEntity,
   eventMetadata: EventMetadataEntity,
+  trigger: TriggerEntity,
   searchFieldMetadata: SearchFieldMetadataEntity,
   timelineActivityType: TimelineActivityTypeEntity,
   settingsMenuItem: SettingsMenuItemEntity,
@@ -93,6 +97,6 @@ export const ALL_METADATA_ENTITY_BY_METADATA_NAME = {
   validationRule: ValidationRuleEntity,
   workflow: WorkflowEntity,
   workflowVersion: WorkflowVersionEntity,
-  agentChatChannel: AgentChatChannelEntity,
-  agentChatChannelRole: AgentChatChannelRoleEntity,
+  agentChatChannel: InboxChannelEntity,
+  agentChatChannelRole: InboxChannelRoleEntity,
 } as const satisfies Record<AllMetadataName, EntityTarget<ObjectLiteral>>;

@@ -12,7 +12,10 @@ import {
   serializeApplicationVariableValue,
 } from 'twenty-shared/application';
 import { MAX_CUSTOM_INDEXES_PER_OBJECT } from 'twenty-shared/constants';
-import { FieldMetadataType } from 'twenty-shared/types';
+import {
+  type ExpressionFieldDescriptor,
+  FieldMetadataType,
+} from 'twenty-shared/types';
 import { isDefined } from 'twenty-shared/utils';
 
 import { fromAgentManifestToUniversalFlatRoleTarget } from 'src/engine/core-modules/application/application-manifest/converters/from-agent-manifest-to-universal-flat-role-target.util';
@@ -23,13 +26,15 @@ import { getConnectionProviderManifestLogicFunctionReferences } from 'src/engine
 import { fromConnectionProviderManifestToUniversalFlatConnectionProvider } from 'src/engine/core-modules/application/application-manifest/converters/from-connection-provider-manifest-to-universal-flat-connection-provider.util';
 import { fromMcpServerManifestToUniversalFlatMcpServer } from 'src/engine/core-modules/application/application-manifest/converters/from-mcp-server-manifest-to-universal-flat-mcp-server.util';
 import { fromMessagingProviderManifestToUniversalFlatMessagingProviderOrThrow } from 'src/engine/core-modules/application/application-manifest/converters/from-messaging-provider-manifest-to-universal-flat-messaging-provider-or-throw.util';
+import { findConditionalAvailabilityObjectUniversalIdentifier } from 'src/engine/core-modules/application/application-manifest/utils/find-conditional-availability-object-universal-identifier.util';
+import { listConditionalAvailabilityFields } from 'src/engine/core-modules/application/application-manifest/utils/list-conditional-availability-fields.util';
 import { setFormulaFieldTreesThroughMutation } from 'src/engine/core-modules/application/application-manifest/utils/set-formula-field-trees-through-mutation.util';
 import { fromEventManifestToUniversalFlatEventMetadata } from 'src/engine/core-modules/application/application-manifest/converters/from-event-manifest-to-universal-flat-event-metadata.util';
 import { fromFieldManifestToUniversalFlatFieldMetadata } from 'src/engine/core-modules/application/application-manifest/converters/from-field-manifest-to-universal-flat-field-metadata.util';
 import { fromFrontComponentManifestToUniversalFlatFrontComponent } from 'src/engine/core-modules/application/application-manifest/converters/from-front-component-manifest-to-universal-flat-front-component.util';
 import { fromIndexManifestToUniversalFlatIndex } from 'src/engine/core-modules/application/application-manifest/converters/from-index-manifest-to-universal-flat-index.util';
-import { fromInboxChannelManifestToUniversalFlatAgentChatChannel } from 'src/engine/core-modules/application/application-manifest/converters/from-inbox-channel-manifest-to-universal-flat-agent-chat-channel.util';
-import { fromInboxChannelRoleToUniversalFlatAgentChatChannelRole } from 'src/engine/core-modules/application/application-manifest/converters/from-inbox-channel-role-to-universal-flat-agent-chat-channel-role.util';
+import { fromInboxChannelManifestToUniversalFlatInboxChannel } from 'src/engine/core-modules/application/application-manifest/converters/from-inbox-channel-manifest-to-universal-flat-inbox-channel.util';
+import { fromInboxChannelRoleToUniversalFlatInboxChannelRole } from 'src/engine/core-modules/application/application-manifest/converters/from-inbox-channel-role-to-universal-flat-inbox-channel-role.util';
 import { fromLogicFunctionManifestToUniversalFlatLogicFunction } from 'src/engine/core-modules/application/application-manifest/converters/from-logic-function-manifest-to-universal-flat-logic-function.util';
 import { fromNavigationMenuItemManifestToUniversalFlatNavigationMenuItem } from 'src/engine/core-modules/application/application-manifest/converters/from-navigation-menu-item-manifest-to-universal-flat-navigation-menu-item.util';
 import { fromObjectManifestToUniversalFlatObjectMetadata } from 'src/engine/core-modules/application/application-manifest/converters/from-object-manifest-to-universal-flat-object-metadata.util';
@@ -65,6 +70,7 @@ import { fromAgentManifestToUniversalFlatAgent } from 'src/engine/core-modules/a
 import { createEmptyAllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/constant/create-empty-all-flat-entity-maps.constant';
 import { type AllFlatEntityMaps } from 'src/engine/metadata-modules/flat-entity/types/all-flat-entity-maps.type';
 import { type UniversalFlatFieldMetadata } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/types/universal-flat-field-metadata.type';
+import { fromApplicationPermissionGrantToUniversalFlatRoleApplication } from 'src/engine/metadata-modules/flat-role-application/utils/from-application-permission-grant-to-universal-flat-role-application.util';
 import { addUniversalFlatEntityToUniversalFlatEntityMapsThroughMutationOrThrow } from 'src/engine/workspace-manager/workspace-migration/universal-flat-entity/utils/add-universal-flat-entity-to-universal-flat-entity-maps-through-mutation-or-throw.util';
 
 const CONNECTION_FLOW_HOOKS = new Set([
@@ -78,13 +84,11 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
   compute({
     manifest,
     ownerFlatApplication,
-    fromAllFlatEntityMaps,
     existingAllFlatEntityMaps,
     now,
   }: {
     manifest: Manifest;
     ownerFlatApplication: FlatApplication;
-    fromAllFlatEntityMaps: AllFlatEntityMaps;
     // Triggers can listen on any object of the workspace, not only the app's own
     existingAllFlatEntityMaps: AllFlatEntityMaps;
     now: string;
@@ -149,6 +153,10 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
           allUniversalFlatEntityMaps.flatObjectMetadataMaps
             .byUniversalIdentifier[fieldManifest.objectUniversalIdentifier]
             ?.isSearchable,
+        existingObjectApplicationUniversalIdentifier:
+          existingAllFlatEntityMaps.flatObjectMetadataMaps
+            .byUniversalIdentifier[fieldManifest.objectUniversalIdentifier]
+            ?.applicationUniversalIdentifier,
       });
 
       this.addFieldMetadataAndOptions({
@@ -245,6 +253,11 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
         existingFlatEntityMaps: existingAllFlatEntityMaps,
       });
 
+    const allFlatEntityMapsList = [
+      allUniversalFlatEntityMaps,
+      existingAllFlatEntityMaps,
+    ];
+
     const applicationEventUniversalIdentifiers = new Set(
       (manifest.events ?? []).map(
         (eventManifest) => eventManifest.universalIdentifier,
@@ -288,8 +301,6 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
                 : logicFunctionManifest,
             applicationUniversalIdentifier,
             applicationSourceType,
-            existingFlatLogicFunctionMaps:
-              fromAllFlatEntityMaps.flatLogicFunctionMaps,
             connectionFlowLogicFunctionUniversalIdentifiers,
             now,
           }),
@@ -461,6 +472,21 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
         });
       }
 
+      for (const applicationPermissionGrant of roleManifest.applicationPermissions ??
+        []) {
+        addUniversalFlatEntityToUniversalFlatEntityMapsThroughMutationOrThrow({
+          universalFlatEntity:
+            fromApplicationPermissionGrantToUniversalFlatRoleApplication({
+              applicationPermissionGrant,
+              roleUniversalIdentifier: roleManifest.universalIdentifier,
+              applicationUniversalIdentifier,
+              now,
+            }),
+          universalFlatEntityMapsToMutate:
+            allUniversalFlatEntityMaps.flatRoleApplicationMaps,
+        });
+      }
+
       const {
         objectPermissions,
         fieldPermissions,
@@ -536,7 +562,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
 
       addUniversalFlatEntityToUniversalFlatEntityMapsThroughMutationOrThrow({
         universalFlatEntity:
-          fromInboxChannelManifestToUniversalFlatAgentChatChannel({
+          fromInboxChannelManifestToUniversalFlatInboxChannel({
             inboxChannelManifest,
             position: existingPosition ?? nextInboxChannelPosition++,
             applicationUniversalIdentifier,
@@ -558,7 +584,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
 
         addUniversalFlatEntityToUniversalFlatEntityMapsThroughMutationOrThrow({
           universalFlatEntity:
-            fromInboxChannelRoleToUniversalFlatAgentChatChannelRole({
+            fromInboxChannelRoleToUniversalFlatInboxChannelRole({
               inboxChannelUniversalIdentifier:
                 inboxChannelManifest.universalIdentifier,
               roleUniversalIdentifier,
@@ -653,11 +679,18 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
         });
       }
 
+      const viewConditionalAvailabilityFields =
+        listConditionalAvailabilityFields({
+          lookup: databaseEventTriggerManifestLookup,
+          objectUniversalIdentifier: viewManifest.objectUniversalIdentifier,
+        });
+
       for (const viewFieldManifest of viewManifest.fields ?? []) {
         addUniversalFlatEntityToUniversalFlatEntityMapsThroughMutationOrThrow({
           universalFlatEntity: fromViewFieldManifestToUniversalFlatViewField({
             viewFieldManifest,
             viewUniversalIdentifier: viewManifest.universalIdentifier,
+            conditionalAvailabilityFields: viewConditionalAvailabilityFields,
             applicationUniversalIdentifier,
             now,
           }),
@@ -740,6 +773,18 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
           viewFieldManifest: standaloneViewFieldManifest,
           viewUniversalIdentifier:
             standaloneViewFieldManifest.viewUniversalIdentifier,
+          conditionalAvailabilityFields: listConditionalAvailabilityFields({
+            lookup: databaseEventTriggerManifestLookup,
+            objectUniversalIdentifier:
+              findConditionalAvailabilityObjectUniversalIdentifier({
+                parent: {
+                  type: 'view',
+                  universalIdentifier:
+                    standaloneViewFieldManifest.viewUniversalIdentifier,
+                },
+                allFlatEntityMapsList,
+              }),
+          }),
           applicationUniversalIdentifier,
           now,
         }),
@@ -778,6 +823,11 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
           pageLayoutTabManifest,
           pageLayoutUniversalIdentifier: pageLayoutManifest.universalIdentifier,
           pageLayoutType: pageLayoutManifest.type,
+          conditionalAvailabilityFields: listConditionalAvailabilityFields({
+            lookup: databaseEventTriggerManifestLookup,
+            objectUniversalIdentifier:
+              pageLayoutManifest.objectUniversalIdentifier,
+          }),
           applicationUniversalIdentifier,
           now,
           allUniversalFlatEntityMaps,
@@ -803,6 +853,18 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
         pageLayoutUniversalIdentifier:
           pageLayoutTabManifest.pageLayoutUniversalIdentifier,
         pageLayoutType: referencedPageLayoutManifest?.type,
+        conditionalAvailabilityFields: listConditionalAvailabilityFields({
+          lookup: databaseEventTriggerManifestLookup,
+          objectUniversalIdentifier:
+            findConditionalAvailabilityObjectUniversalIdentifier({
+              parent: {
+                type: 'pageLayout',
+                universalIdentifier:
+                  pageLayoutTabManifest.pageLayoutUniversalIdentifier,
+              },
+              allFlatEntityMapsList,
+            }),
+        }),
         applicationUniversalIdentifier,
         now,
         allUniversalFlatEntityMaps,
@@ -824,6 +886,18 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
             pageLayoutWidgetManifest,
             pageLayoutTabUniversalIdentifier:
               pageLayoutWidgetManifest.pageLayoutTabUniversalIdentifier,
+            conditionalAvailabilityFields: listConditionalAvailabilityFields({
+              lookup: databaseEventTriggerManifestLookup,
+              objectUniversalIdentifier:
+                findConditionalAvailabilityObjectUniversalIdentifier({
+                  parent: {
+                    type: 'pageLayoutTab',
+                    universalIdentifier:
+                      pageLayoutWidgetManifest.pageLayoutTabUniversalIdentifier,
+                  },
+                  allFlatEntityMapsList,
+                }),
+            }),
             applicationUniversalIdentifier,
             now,
           }),
@@ -984,6 +1058,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
     pageLayoutTabManifest,
     pageLayoutUniversalIdentifier,
     pageLayoutType,
+    conditionalAvailabilityFields,
     applicationUniversalIdentifier,
     now,
     allUniversalFlatEntityMaps,
@@ -991,6 +1066,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
     pageLayoutTabManifest: PageLayoutTabManifest;
     pageLayoutUniversalIdentifier: string;
     pageLayoutType: PageLayoutManifest['type'] | undefined;
+    conditionalAvailabilityFields: ExpressionFieldDescriptor[] | undefined;
     applicationUniversalIdentifier: string;
     now: string;
     allUniversalFlatEntityMaps: AllFlatEntityMaps;
@@ -1014,6 +1090,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
         fromPageLayoutTabManifestToUniversalFlatPageLayoutTab({
           pageLayoutTabManifest: pageLayoutTab,
           pageLayoutUniversalIdentifier,
+          conditionalAvailabilityFields,
           applicationUniversalIdentifier,
           now,
         }),
@@ -1027,6 +1104,7 @@ export class ComputeApplicationManifestAllUniversalFlatEntityMapsService {
           fromPageLayoutWidgetManifestToUniversalFlatPageLayoutWidget({
             pageLayoutWidgetManifest,
             pageLayoutTabUniversalIdentifier: pageLayoutTab.universalIdentifier,
+            conditionalAvailabilityFields,
             applicationUniversalIdentifier,
             now,
           }),

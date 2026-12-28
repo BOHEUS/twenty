@@ -25,6 +25,7 @@ import {
   PageLayoutException,
   PageLayoutExceptionCode,
 } from 'src/engine/metadata-modules/page-layout/exceptions/page-layout.exception';
+import { MetadataVisibilityService } from 'src/engine/permissions/metadata-permissions/services/metadata-visibility.service';
 
 type RecordPageLayoutResult = Pick<PageLayoutDTO, 'id' | 'name'> & {
   objectMetadataId: string;
@@ -63,7 +64,7 @@ const getWidgetFieldName = ({
   );
 };
 
-const listRecordPageLayoutsSchema = z.object({
+const listRecordPageLayoutsSchema = z.strictObject({
   objectName: z.string().trim().min(1),
 });
 
@@ -84,6 +85,7 @@ export class ListRecordPageLayoutsTool extends BaseTool<
   constructor(
     private readonly pageLayoutService: PageLayoutService,
     private readonly workspaceManyOrAllFlatEntityMapsCacheService: WorkspaceManyOrAllFlatEntityMapsCacheService,
+    private readonly metadataVisibilityService: MetadataVisibilityService,
   ) {
     super();
   }
@@ -95,15 +97,11 @@ export class ListRecordPageLayoutsTool extends BaseTool<
     ToolOutput<{ layouts: RecordPageLayoutResult[] }>
   > {
     try {
-      const { flatObjectMetadataMaps, flatViewMaps, flatFieldMetadataMaps } =
+      const { flatObjectMetadataMaps, flatFieldMetadataMaps } =
         await this.workspaceManyOrAllFlatEntityMapsCacheService.getOrRecomputeManyOrAllFlatEntityMaps(
           {
             workspaceId: context.workspaceId,
-            flatMapsKeys: [
-              'flatObjectMetadataMaps',
-              'flatViewMaps',
-              'flatFieldMetadataMaps',
-            ],
+            flatMapsKeys: ['flatObjectMetadataMaps', 'flatFieldMetadataMaps'],
           },
         );
       const objectMetadataId = getObjectMetadataIdByName({
@@ -117,6 +115,11 @@ export class ListRecordPageLayoutsTool extends BaseTool<
           PageLayoutExceptionCode.INVALID_PAGE_LAYOUT_DATA,
         );
       }
+
+      const visibleFlatViewById =
+        await this.metadataVisibilityService.findVisibleFlatViewById(
+          context.workspaceId,
+        );
 
       const layouts = await this.pageLayoutService.findBy({
         workspaceId: context.workspaceId,
@@ -137,10 +140,12 @@ export class ListRecordPageLayoutsTool extends BaseTool<
             tabs:
               tabs
                 ?.filter((tab) => tab.isActive)
-                .map(({ id, title, icon, layoutMode, widgets }) => ({
+                .sort((a, b) => a.position - b.position)
+                .map(({ id, title, icon, position, layoutMode, widgets }) => ({
                   id,
                   title,
                   icon,
+                  position,
                   layoutMode,
                   widgets:
                     widgets
@@ -152,7 +157,7 @@ export class ListRecordPageLayoutsTool extends BaseTool<
                         position: widget.position,
                         layout: getPageLayoutWidgetLayoutAndView({
                           configuration: widget.configuration,
-                          flatViewMaps,
+                          visibleFlatViewById,
                         }).layout,
                         fieldName: getWidgetFieldName({
                           widget,

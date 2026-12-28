@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { type WorkspaceAuthContext } from 'src/engine/core-modules/auth/types/workspace-auth-context.type';
 import { getUserWorkspaceIdFromAuthContext } from 'src/engine/core-modules/auth/utils/get-user-workspace-id-from-auth-context.util';
-import { canCallerChangePrivatableEntityPrivacy } from 'src/engine/permissions/metadata-permissions/utils/can-caller-change-privatable-entity-privacy.util';
+import { isPrivatableEntityOwnedByCaller } from 'src/engine/permissions/metadata-permissions/utils/is-privatable-entity-owned-by-caller.util';
+import { buildWorkflowAuthorIdentity } from 'src/engine/core-modules/workflow/utils/build-workflow-author-identity.util';
 import { ApplicationService } from 'src/engine/core-modules/application/application.service';
 import { WorkflowStatus } from 'src/engine/core-modules/workflow/enums/workflow-status.enum';
 import { WorkspaceManyOrAllFlatEntityMapsCacheService } from 'src/engine/metadata-modules/flat-entity/services/workspace-many-or-all-flat-entity-maps-cache.service';
@@ -17,7 +18,7 @@ import { WorkspaceMigrationRunnerException } from 'src/engine/workspace-manager/
 import { In } from 'typeorm';
 import { msg } from '@lingui/core/macro';
 import { isDefined } from 'twenty-shared/utils';
-import { v4 as uuidv4 } from 'uuid';
+import { v4, v7 } from 'uuid';
 
 import { type CoreWorkflowDTO } from 'src/engine/core-modules/workflow/dtos/core-workflow.dto';
 import { type DeletedCoreWorkflowDTO } from 'src/engine/core-modules/workflow/dtos/deleted-core-workflow.dto';
@@ -540,14 +541,15 @@ export class CoreWorkflowMutationWorkspaceService {
     const createdAt = new Date().toISOString();
 
     const coreWorkflow = {
-      id: uuidv4(),
+      id: v7(),
       name: name ?? null,
-      universalIdentifier: uuidv4(),
+      universalIdentifier: v4(),
       workspaceWorkflowId: null,
       isSystem: false,
       isPrivate: isPrivate ?? false,
       createdByUserWorkspaceId:
         getUserWorkspaceIdFromAuthContext(authContext) ?? null,
+      runAs: buildWorkflowAuthorIdentity(authContext),
       lastPublishedCoreWorkflowVersionId: null,
       versionDefinitionHash: null,
       createdAt,
@@ -607,7 +609,7 @@ export class CoreWorkflowMutationWorkspaceService {
       workspaceWorkflowId: null,
       isSystem: coreWorkflow.isSystem,
       isPrivate: coreWorkflow.isPrivate,
-      canChangeVisibility: canCallerChangePrivatableEntityPrivacy({
+      canChangeVisibility: isPrivatableEntityOwnedByCaller({
         privatableEntity: coreWorkflow,
         authContext,
       }),
