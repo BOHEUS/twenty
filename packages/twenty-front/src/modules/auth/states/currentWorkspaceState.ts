@@ -54,7 +54,15 @@ export type CurrentWorkspace = Pick<
   | 'editableProfileFields'
   | 'isInternalImportEnabled'
 > & {
-  defaultRole?: Omit<Role, 'workspaceMembers' | 'agents' | 'apiKeys'> | null;
+  defaultRole?: Omit<
+    Role,
+    | 'workspaceMembers'
+    | 'agents'
+    | 'apiKeys'
+    | 'canAccessAllAgentChatChannels'
+    | 'roleApplications'
+    | 'manifest'
+  > | null;
   workspaceCustomApplication: Pick<Application, 'id'> | null;
   installedApplications: Pick<
     Application,

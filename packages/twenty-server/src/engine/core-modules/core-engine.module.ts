@@ -17,6 +17,7 @@ import { ApplicationOAuthModule } from 'src/engine/core-modules/application/appl
 import { ApplicationRegistrationModule } from 'src/engine/core-modules/application/application-registration/application-registration.module';
 import { ApplicationUpgradeModule } from 'src/engine/core-modules/application/application-upgrade/application-upgrade.module';
 import { ApplicationModule } from 'src/engine/core-modules/application/application.module';
+import { ApplicationPendingPermissionsNotificationModule } from 'src/engine/core-modules/application/application-pending-permissions-notification/application-pending-permissions-notification.module';
 import { ConnectedAccountBillingNotificationModule } from 'src/engine/core-modules/application/connected-account-billing-notification/connected-account-billing-notification.module';
 import { PreInstalledAppsModule } from 'src/engine/core-modules/application/pre-installed-apps/pre-installed-apps.module';
 import { ApprovedAccessDomainModule } from 'src/engine/core-modules/approved-access-domain/approved-access-domain.module';
@@ -37,6 +38,7 @@ import { EmailModule } from 'src/engine/core-modules/email/email.module';
 import { EmailingDomainModule } from 'src/engine/core-modules/emailing-domain/emailing-domain.module';
 import { EnvironmentModule } from 'src/engine/core-modules/environment/environment.module';
 import { ExceptionHandlerModule } from 'src/engine/core-modules/exception-handler/exception-handler.module';
+import { EmailDocumentModule } from 'src/engine/core-modules/email/email-document.module';
 import { exceptionHandlerModuleFactory } from 'src/engine/core-modules/exception-handler/exception-handler.module-factory';
 import { FeatureFlagModule } from 'src/engine/core-modules/feature-flag/feature-flag.module';
 import { AccessPolicyModule } from 'src/engine/guards/access-policy/access-policy.module';
@@ -78,9 +80,10 @@ import { AiBillingModule } from 'src/engine/metadata-modules/ai/ai-billing/ai-bi
 import { AiModelsModule } from 'src/engine/metadata-modules/ai/ai-models/ai-models.module';
 import { PageLayoutModule } from 'src/engine/metadata-modules/page-layout/page-layout.module';
 import { RoleModule } from 'src/engine/metadata-modules/role/role.module';
-import { AgentChatThreadAccessModule } from 'src/engine/permissions/agent-chat-thread-access/agent-chat-thread-access.module';
+import { InboxThreadAccessModule } from 'src/engine/permissions/inbox-thread-access/inbox-thread-access.module';
 import { ChannelVisibilityModule } from 'src/engine/permissions/channel-visibility/channel-visibility.module';
 import { RowLevelPermissionModule } from 'src/engine/metadata-modules/row-level-permission-predicate/row-level-permission.module';
+import { PrivateRecordModule } from 'src/engine/permissions/private-record/private-record.module';
 import { RecordShareModule } from 'src/engine/permissions/record-share/record-share.module';
 import { MetadataShareModule } from 'src/engine/permissions/metadata-share/metadata-share.module';
 import { SubscriptionsModule } from 'src/engine/subscriptions/subscriptions.module';
@@ -105,7 +108,9 @@ import { StoredFormulaFieldModule } from 'src/engine/core-modules/stored-formula
     ClientConfigModule,
     FeatureFlagModule,
     AccessPolicyModule,
+    EmailDocumentModule,
     FileApiModule,
+    PrivateRecordModule,
     RecordShareModule,
     MetadataShareModule,
     RowLevelPermissionModule,
@@ -120,6 +125,7 @@ import { StoredFormulaFieldModule } from 'src/engine/core-modules/stored-formula
     ApplicationModule,
     ApplicationInstallModule,
     ConnectedAccountBillingNotificationModule,
+    ApplicationPendingPermissionsNotificationModule,
     ApplicationUpgradeModule,
     ApplicationDevelopmentModule,
     FrontComponentSharedDependenciesModule,
@@ -146,7 +152,7 @@ import { StoredFormulaFieldModule } from 'src/engine/core-modules/stored-formula
     LabModule,
     RoleModule,
     ChannelVisibilityModule,
-    AgentChatThreadAccessModule,
+    InboxThreadAccessModule,
     RedisClientModule,
     WorkspaceQueryRunnerModule,
     WorkspaceResolverNameMapCacheModule,

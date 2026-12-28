@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { getAgentChatThreadDisplayLabel } from 'twenty-shared/ai';
+import { getInboxThreadDisplayLabel } from 'twenty-shared/ai';
 
 import { type AiChatThreadDisplayIdentity } from '@/ai-chat/threads/types/AiChatThreadDisplayIdentity';
 import { currentWorkspaceMemberState } from '@/auth/states/currentWorkspaceMemberState';
@@ -11,7 +11,7 @@ export const useAiChatThreadDisplayLabel = ({
   fallbackLabel,
 }: {
   thread: AiChatThreadDisplayIdentity | null | undefined;
-  fallbackLabel: string;
+  fallbackLabel?: string;
 }) => {
   const { t } = useLingui();
   const currentWorkspaceMember = useAtomStateValue(currentWorkspaceMemberState);
@@ -19,11 +19,11 @@ export const useAiChatThreadDisplayLabel = ({
     currentWorkspaceMembersState,
   );
 
-  return getAgentChatThreadDisplayLabel({
+  return getInboxThreadDisplayLabel({
     thread,
     currentWorkspaceMemberId: currentWorkspaceMember?.id,
     workspaceMembers: currentWorkspaceMembers,
-    fallbackLabel,
+    fallbackLabel: fallbackLabel ?? t`Untitled`,
     formerMemberLabel: t`Former member`,
   });
 };
