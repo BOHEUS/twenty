@@ -67,6 +67,7 @@ import {
   ConfigVariableExceptionCode,
 } from 'src/engine/core-modules/twenty-config/twenty-config.exception';
 import { type OnboardingEnrichmentCreditRewardTier } from 'src/engine/core-modules/onboarding/types/onboarding-enrichment-credit-reward-tier.type';
+import { IsUsageLimitDefaultsByPlan } from 'src/engine/core-modules/usage-limit/decorators/is-usage-limit-defaults-by-plan.decorator';
 import { type PlanUsageLimitDefaults } from 'src/engine/core-modules/usage-limit/types/plan-usage-limit-defaults.type';
 import { type AiProvidersConfig } from 'src/engine/metadata-modules/ai/ai-models/types/ai-providers-config.type';
 import {
@@ -609,6 +610,16 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.SERVER_CONFIG,
     description:
+      'When enabled, a server admin who already belongs to a workspace cannot join another one, for example through an invitation. Creating a workspace is not affected, and workspaces a server admin already belongs to are kept.',
+    type: ConfigVariableType.BOOLEAN,
+    isEnvOnly: true,
+  })
+  @IsOptional()
+  IS_SERVER_ADMIN_LIMITED_TO_ONE_WORKSPACE = false;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.SERVER_CONFIG,
+    description:
       'Request header carrying the signed identity assertion (a JWT) that an identity-aware proxy adds in front of the server admin workspace, for example Cf-Access-Jwt-Assertion. Setting it requires the three other SERVER_ADMIN_IDENTITY_ASSERTION variables and SERVER_ADMIN_WORKSPACE_ID: every request into that workspace must then carry an assertion issued to the email of its user.',
     type: ConfigVariableType.STRING,
     isEnvOnly: true,
@@ -858,6 +869,21 @@ export class ConfigVariables {
 
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.LOGIC_FUNCTION_CONFIG,
+    description:
+      'Memory in MB of each logic function Lambda. AWS gives CPU in proportion to memory. Existing functions are updated on their next run',
+    type: ConfigVariableType.NUMBER,
+  })
+  @ValidateIf(
+    (env) => env.LOGIC_FUNCTION_TYPE === LogicFunctionDriverType.LAMBDA,
+  )
+  @CastToPositiveNumber()
+  @IsInt()
+  @Min(128)
+  @Max(10_240)
+  LOGIC_FUNCTION_LAMBDA_MEMORY_MB = 512;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.LOGIC_FUNCTION_CONFIG,
     description: 'Role to assume when hosting lambdas in dedicated AWS account',
     type: ConfigVariableType.STRING,
   })
@@ -943,7 +969,33 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.LOGIC_FUNCTION_CONFIG,
     description:
-      'URL of the egress proxy that Lambda logic functions go through when IS_LOGIC_FUNCTION_EGRESS_PROXY_ENABLED is on for their workspace (e.g. http://egress-proxy:3128)',
+      'Subnet ids for logic function Lambdas whose runs go through LOGIC_FUNCTION_EGRESS_PROXY_URL (subnet-0abc,subnet-0def), e.g. to reach the proxy on a private address. Other functions stay outside the VPC. Set with LOGIC_FUNCTION_LAMBDA_SECURITY_GROUP_IDS.',
+    type: ConfigVariableType.ARRAY,
+  })
+  @ValidateIf(
+    (env) => env.LOGIC_FUNCTION_TYPE === LogicFunctionDriverType.LAMBDA,
+  )
+  @IsSetAlongWith('LOGIC_FUNCTION_LAMBDA_SECURITY_GROUP_IDS')
+  @IsOptional()
+  LOGIC_FUNCTION_LAMBDA_SUBNET_IDS: string[] = [];
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.LOGIC_FUNCTION_CONFIG,
+    description:
+      'Security group ids of the logic function Lambdas attached to LOGIC_FUNCTION_LAMBDA_SUBNET_IDS (sg-0abc). Set with LOGIC_FUNCTION_LAMBDA_SUBNET_IDS.',
+    type: ConfigVariableType.ARRAY,
+  })
+  @ValidateIf(
+    (env) => env.LOGIC_FUNCTION_TYPE === LogicFunctionDriverType.LAMBDA,
+  )
+  @IsSetAlongWith('LOGIC_FUNCTION_LAMBDA_SUBNET_IDS')
+  @IsOptional()
+  LOGIC_FUNCTION_LAMBDA_SECURITY_GROUP_IDS: string[] = [];
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.LOGIC_FUNCTION_CONFIG,
+    description:
+      'URL of the egress proxy that Lambda logic functions of apps declaring allowed outbound hosts go through (e.g. http://egress-proxy:3128)',
     type: ConfigVariableType.STRING,
   })
   @IsUrl(
@@ -1105,7 +1157,7 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.BILLING_CONFIG,
     description:
-      'Required when billing is enabled. How each billing plan is sold, as {"PRO":{"isDefault":true,"upgradePlanKeys":["ENTERPRISE"]},"ENTERPRISE":{"downgradePlanKeys":["PRO"]}}. Upgrades apply now with proration, downgrades at period end. A plan left out has no switch. The plans some plan can switch to are the two plans on sale, and the one marked isDefault is the default plan at signup',
+      'Required when billing is enabled. How each billing plan is sold, as {"PRO":{"isDefault":true,"upgradePlanKeys":["ENTERPRISE"]},"ENTERPRISE":{"downgradePlanKeys":["PRO"]}}. Upgrades apply now with proration, downgrades at period end. A plan left out has no switch. The plans some plan can switch to are the plans on sale, two or three of them, and the one marked isDefault is the default plan at signup',
     isHiddenInAdminPanel: true,
     type: ConfigVariableType.JSON,
   })
@@ -1175,10 +1227,11 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.BILLING_CONFIG,
     description:
-      'Quota and stock usage limit default values per billing plan, keyed by plan key then by the default\'s config variable, as {"PRO":{"WORKSPACE_RECORD_LIMIT":1000000},"ENTERPRISE":{"WORKSPACE_RECORD_LIMIT":null},"TRIAL":{"AI_USER_CREDITS_LIMIT":null}}. TRIAL applies to every trialing subscription and wins over its plan. null means no limit, and a variable left out keeps its own value',
+      'Usage limit default values per billing plan, for quota and stock defaults and for speed defaults counted per workspace, keyed by plan key then by the default\'s config variable, as {"PRO_V2":{"WORKSPACE_RECORD_LIMIT":1000000,"API_RATE_LIMITING_LONG_LIMIT":50},"ENTERPRISE":{"WORKSPACE_RECORD_LIMIT":null},"TRIAL":{"AI_USER_CREDITS_LIMIT":null}}. TRIAL applies to every trialing subscription and wins over its plan. null means no limit, and a variable left out keeps its own value',
     isHiddenInAdminPanel: true,
     type: ConfigVariableType.JSON,
   })
+  @IsUsageLimitDefaultsByPlan()
   @IsOptional()
   USAGE_LIMIT_DEFAULTS_BY_PLAN: Record<string, PlanUsageLimitDefaults> = {};
 
@@ -1971,7 +2024,7 @@ export class ConfigVariables {
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.RATE_LIMITING,
     description:
-      'Maximum number of requests allowed in the long rate limiting window',
+      'Maximum number of requests allowed in the long rate limiting window. USAGE_LIMIT_DEFAULTS_BY_PLAN can set it per billing plan',
     type: ConfigVariableType.NUMBER,
   })
   @CastToPositiveNumber()
@@ -2039,6 +2092,24 @@ export class ConfigVariables {
   })
   @CastToPositiveNumber()
   EMAIL_SEND_WORKSPACE_RATE_LIMITING_LIMIT = 100;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.RATE_LIMITING,
+    description:
+      'Time-to-live for the per-workspace campaign test send rate limiting window, in milliseconds',
+    type: ConfigVariableType.NUMBER,
+  })
+  @CastToPositiveNumber()
+  MESSAGE_CAMPAIGN_TEST_SEND_RATE_LIMITING_TTL_IN_MS = 86_400_000;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.RATE_LIMITING,
+    description:
+      'Maximum number of campaign test sends a single workspace may make in the rate limiting window',
+    type: ConfigVariableType.NUMBER,
+  })
+  @CastToPositiveNumber()
+  MESSAGE_CAMPAIGN_TEST_SEND_RATE_LIMITING_LIMIT = 10;
 
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.RATE_LIMITING,
@@ -2414,6 +2485,16 @@ export class ConfigVariables {
   })
   @CastToPositiveNumber()
   WORKSPACE_INACTIVE_DAYS_BEFORE_DELETION = 21;
+
+  @ConfigVariablesMetadata({
+    group: ConfigVariablesGroup.ADVANCED_SETTINGS,
+    description:
+      'Number of workspaces built ahead of time and handed to new sign-ups, so they skip the workspace creation wait. 0 disables pre-creation.',
+    type: ConfigVariableType.NUMBER,
+  })
+  @CastToPositiveNumber()
+  @IsOptional()
+  PRE_CREATED_WORKSPACE_COUNT = 0;
 
   @ConfigVariablesMetadata({
     group: ConfigVariablesGroup.ADVANCED_SETTINGS,
@@ -2815,7 +2896,7 @@ export const validate = (config: Record<string, unknown>): ConfigVariables => {
   const validationWarnings = validateSync(validatedConfig, {
     groups: ['warning'],
   });
-  const logValidatonErrors = (
+  const logValidationErrors = (
     errorCollection: ValidationError[],
     type: 'error' | 'warn',
   ) =>
@@ -2827,11 +2908,11 @@ export const validate = (config: Record<string, unknown>): ConfigVariables => {
     });
 
   if (validationWarnings.length > 0) {
-    logValidatonErrors(validationWarnings, 'warn');
+    logValidationErrors(validationWarnings, 'warn');
   }
 
   if (validationErrors.length > 0) {
-    logValidatonErrors(validationErrors, 'error');
+    logValidationErrors(validationErrors, 'error');
     throw new ConfigVariableException(
       'Config variables validation failed',
       ConfigVariableExceptionCode.VALIDATION_FAILED,

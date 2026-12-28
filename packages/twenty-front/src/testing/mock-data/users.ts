@@ -1,6 +1,7 @@
 import { getMockedDateWithOffset } from '~/testing/utils/getMockedDateWithOffset';
 import { type CurrentUserWorkspace } from '@/auth/states/currentUserWorkspaceState';
 import { CUSTOM_WORKSPACE_APPLICATION_MOCK } from '@/object-metadata/hooks/__tests__/constants/CustomWorkspaceApplicationMock.test.constant';
+import { TWENTY_STANDARD_APPLICATION_MOCK } from '~/testing/mock-data/permission-flags';
 import { type WorkspaceMember } from '@/workspace-member/types/WorkspaceMember';
 import { DEFAULT_AI_CHAT_ASSISTANT_PROFILE } from 'twenty-shared/ai';
 import {
@@ -31,6 +32,7 @@ type MockedUser = Pick<
   | 'lastName'
   | 'canAccessFullAdminPanel'
   | 'canImpersonate'
+  | 'canDeleteUser'
   | '__typename'
   | 'supportUserHash'
   | 'onboardingStatus'
@@ -62,7 +64,10 @@ const PRO_BASE_MONTHLY_PRICE = PRO_BASE_LICENSED_PRODUCT?.prices?.find(
 export const mockCurrentWorkspace = {
   workspaceCustomApplication: CUSTOM_WORKSPACE_APPLICATION_MOCK,
   workspaceCustomApplicationId: CUSTOM_WORKSPACE_APPLICATION_MOCK.id,
-  installedApplications: [CUSTOM_WORKSPACE_APPLICATION_MOCK],
+  installedApplications: [
+    CUSTOM_WORKSPACE_APPLICATION_MOCK,
+    TWENTY_STANDARD_APPLICATION_MOCK,
+  ],
   subdomain: 'acme.twenty.com',
   id: '7dfbc3f7-6e5e-4128-957e-8d86808cdf6w',
   displayName: 'Twenty',
@@ -224,6 +229,7 @@ export const mockedUserData: MockedUser = {
   lastName: 'Test',
   canAccessFullAdminPanel: false,
   canImpersonate: false,
+  canDeleteUser: true,
   hasPassword: true,
   supportUserHash:
     'a95afad9ff6f0b364e2a3fd3e246a1a852c22b6e55a3ca33745a86c201f9c10d',
@@ -297,6 +303,7 @@ export const mockedOnboardingUserData = (
     hasPassword: false,
     canAccessFullAdminPanel: false,
     canImpersonate: false,
+    canDeleteUser: true,
     supportUserHash:
       '4fb61d34ed3a4aeda2476d4b308b5162db9e1809b2b8277e6fdc6efc4a609254',
     workspaceMember: null,

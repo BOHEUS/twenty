@@ -15,6 +15,7 @@ export { findById } from './array/findById';
 export { findByProperty } from './array/findByProperty';
 export { findOrThrow } from './array/findOrThrow';
 export { getContiguousIncrementalValues } from './array/getContiguousIncrementalValues';
+export { haveSameValues } from './array/haveSameValues';
 export { isNonEmptyArray } from './array/isNonEmptyArray';
 export { mapById } from './array/mapById';
 export { mapByProperty } from './array/mapByProperty';
@@ -23,6 +24,8 @@ export { upsertIntoArrayOfObjectsComparingId } from './array/upsertIntoArrayOfOb
 export { upsertPropertiesOfItemIntoArrayOfObjectsComparingId } from './array/upsertPropertiesOfItemIntoArrayOfObjectsComparingId';
 export { assertUnreachable } from './assertUnreachable';
 export { base64UrlEncode } from './base64UrlEncode';
+export type { CreditOneTimeTopUpSubscription } from './billing/isCreditOneTimeTopUpAllowed';
+export { isCreditOneTimeTopUpAllowed } from './billing/isCreditOneTimeTopUpAllowed';
 export { evictLeastRecentlyUsed } from './cache/evictLeastRecentlyUsed';
 export { memoizeLeastRecentlyUsed } from './cache/memoizeLeastRecentlyUsed';
 export { readLruEntry } from './cache/readLruEntry';
@@ -116,10 +119,13 @@ export { parseExpressionDate } from './expression-date/parseExpressionDate';
 export { toExpressionDateTimeInUtc } from './expression-date/toExpressionDateTimeInUtc';
 export { truncateExpressionDate } from './expression-date/truncateExpressionDate';
 export { truncateTowardZero } from './expression-date/truncateTowardZero';
+export { areExpressionValuesLooselyEqual } from './expression/areExpressionValuesLooselyEqual';
 export { buildExpressionEvaluationContext } from './expression/buildExpressionEvaluationContext';
 export { buildExpressionFieldPrinter } from './expression/buildExpressionFieldPrinter';
 export { compileExpression } from './expression/compileExpression';
+export { compileExpressionNode } from './expression/compileExpressionNode';
 export { createExpressionEvaluator } from './expression/createExpressionEvaluator';
+export { createExpressionNodeEvaluator } from './expression/createExpressionNodeEvaluator';
 export { expressionParser } from './expression/expressionParser';
 export {
   expressionNullPlaceholders,
@@ -131,6 +137,7 @@ export { getExpressionPreviousValueFieldPath } from './expression/getExpressionP
 export { getExpressionSyntaxError } from './expression/getExpressionSyntaxError';
 export { isExpressionDateInRelativeRange } from './expression/isExpressionDateInRelativeRange';
 export { isExpressionFunctionName } from './expression/isExpressionFunctionName';
+export { isExpressionJsonIncludingText } from './expression/isExpressionJsonIncludingText';
 export { isExpressionPreviousValuePath } from './expression/isExpressionPreviousValuePath';
 export { isExpressionReservedName } from './expression/isExpressionReservedName';
 export { isExpressionValueDefined } from './expression/isExpressionValueDefined';
@@ -190,6 +197,7 @@ export {
   getNextPeriodStart,
 } from './filter/dates/utils/getNextPeriodStart';
 export { getPeriodStart } from './filter/dates/utils/getPeriodStart';
+export { getRelativeDateFilterStringified } from './filter/dates/utils/getRelativeDateFilterStringified';
 export { isSubDayRelativeDateFilterUnit } from './filter/dates/utils/isSubDayRelativeDateFilterUnit';
 export { parseDateRangeFilterValueOrThrow } from './filter/dates/utils/parseDateRangeFilterValueOrThrow';
 export { relativeDateFilterAmountSchema } from './filter/dates/utils/relativeDateFilterAmountSchema';
@@ -315,7 +323,10 @@ export { printFieldMetadataFormula } from './formula/printFieldMetadataFormula';
 export { fromArrayToUniqueKeyRecord } from './from-array-to-unique-key-record.util';
 export { fromArrayToValuesByKeyRecord } from './fromArrayToValuesByKeyRecord.util';
 export { getUrlSafely } from './getUrlSafely';
-export { computeRelationWithArgumentsResponseKey } from './graphql/computeRelationWithArgumentsResponseKey';
+export {
+  isRelationWithArgumentsResponseKey,
+  computeRelationWithArgumentsResponseKey,
+} from './graphql/computeRelationWithArgumentsResponseKey';
 export {
   getNodeTypename,
   getConnectionTypename,
@@ -340,6 +351,8 @@ export { normalizeViewFieldLabel } from './normalizeViewFieldLabel';
 export { buildPageFilterRecordFilters } from './pageLayout/buildPageFilterRecordFilters';
 export { getDefaultTabLayoutMode } from './pageLayout/getDefaultTabLayoutMode';
 export { getPageLayoutFilterOperands } from './pageLayout/getPageLayoutFilterOperands';
+export type { PageLayoutFilterValueIssue } from './pageLayout/getPageLayoutFilterValueIssue';
+export { getPageLayoutFilterValueIssue } from './pageLayout/getPageLayoutFilterValueIssue';
 export { getPageLayoutWidgetHeightBehavior } from './pageLayout/getPageLayoutWidgetHeightBehavior';
 export { isFrontComponentAvailableInWidgetPicker } from './pageLayout/isFrontComponentAvailableInWidgetPicker';
 export { reindexWidgetsToVerticalListPositions } from './pageLayout/reindexWidgetsToVerticalListPositions';
@@ -363,6 +376,7 @@ export { appendCopySuffix } from './strings/appendCopySuffix';
 export { camelToKebab } from './strings/camelToKebab';
 export { camelToSnakeCase } from './strings/camelToSnakeCase';
 export { capitalize } from './strings/capitalize';
+export { isUpperSnakeCase } from './strings/isUpperSnakeCase';
 export { kebabToCamelCase } from './strings/kebabToCamelCase';
 export { pascalCase } from './strings/pascalCase';
 export { pascalToKebab } from './strings/pascalToKebab';
@@ -375,6 +389,9 @@ export { parseTemplateVariableWithFallback } from './template-variable/parse-tem
 export { replaceTemplateVariables } from './template-variable/replace-template-variables';
 export { TEMPLATE_VARIABLE_PATTERN } from './template-variable/template-variable-pattern';
 export type { TemplateVariableWithFallback } from './template-variable/template-variable-with-fallback';
+export { buildEmailDocumentSchema } from './tiptap/build-email-document-schema';
+export { buildEmailDocument } from './tiptap/build-email-document';
+export { buildHtmlModeEmailDocument } from './tiptap/build-html-mode-email-document';
 export type { CanvasTheme } from './tiptap/canvas-theme';
 export { CANVAS_THEME_DEFAULTS } from './tiptap/canvas-theme';
 export { convertBlockNoteToRichTextDocument } from './tiptap/convert-blocknote-to-rich-text-document';
@@ -384,11 +401,13 @@ export { convertTipTapBlocksToDocument } from './tiptap/convert-tiptap-blocks-to
 export { convertTipTapBlocksToMarkdown } from './tiptap/convert-tiptap-blocks-to-markdown';
 export type { EmailBodyInput } from './tiptap/email-body-input-schema';
 export { emailBodyInputSchema } from './tiptap/email-body-input-schema';
+export type { EmailDocumentBlockNodeType } from './tiptap/email-document-block-node-type';
 export type { EmailDocumentMarkType } from './tiptap/email-document-mark-catalog';
 export {
   EMAIL_DOCUMENT_MARK_CATALOG,
   isEmailDocumentMarkType,
 } from './tiptap/email-document-mark-catalog';
+export type { EmailDocumentMode } from './tiptap/email-document-mode';
 export type {
   EmailDocumentNodeType,
   RenderedEmailDocumentNodeType,
@@ -403,15 +422,18 @@ export { EMAIL_DOCUMENT_SCHEMA_VERSION } from './tiptap/email-document-schema-ve
 export type { EmailDocument } from './tiptap/email-document-schema';
 export { emailDocumentSchema } from './tiptap/email-document-schema';
 export type { EmailDocumentStringContext } from './tiptap/email-document-string-context';
+export type { EmailDocumentSurface } from './tiptap/email-document-surface';
+export { EMAIL_DOCUMENT_SURFACES } from './tiptap/email-document-surfaces';
 export { EMAIL_TYPOGRAPHY } from './tiptap/email-typography';
 export { EMPTY_EMAIL_DOCUMENT } from './tiptap/empty-email-document';
-export { getFullHtmlEmailIfWholeBody } from './tiptap/get-full-html-email-if-whole-body';
+export { getEmailDocumentMode } from './tiptap/get-email-document-mode';
 export { getTipTapFileUrlAttributeName } from './tiptap/get-tiptap-file-url-attribute-name';
 export { isCanvasTheme } from './tiptap/is-canvas-theme';
 export { isEmailDocumentShape } from './tiptap/is-email-document-shape';
 export { isStorableRichTextUrl } from './tiptap/is-storable-rich-text-url';
 export type { CampaignVariableDefinition } from './tiptap/list-campaign-variables-for-fields';
 export { listCampaignVariablesForFields } from './tiptap/list-campaign-variables-for-fields';
+export { messageEmailDocumentSchema } from './tiptap/message-email-document-schema';
 export {
   parseEmailDocument,
   parseCanonicalEmailDocument,
@@ -482,9 +504,12 @@ export { safeDecodeURIComponent } from './url/safeDecodeURIComponent';
 export { validateRedirectUri } from './url/validateRedirectUri';
 export { uuidToBase36 } from './uuidToBase36';
 export { compileValidationRuleExpression } from './validation-rule/compileValidationRuleExpression';
+export { compileValidationRuleExpressionNode } from './validation-rule/compileValidationRuleExpressionNode';
 export { createValidationRuleEvaluator } from './validation-rule/createValidationRuleEvaluator';
+export { createValidationRuleExpressionNodeEvaluator } from './validation-rule/createValidationRuleExpressionNodeEvaluator';
 export { evaluateValidationRuleExpression } from './validation-rule/evaluateValidationRuleExpression';
 export { getValidationRuleRecordsFromDatabaseEvent } from './validation-rule/getValidationRuleRecordsFromDatabaseEvent';
+export { toValidationRuleEvaluationResult } from './validation-rule/toValidationRuleEvaluationResult';
 export { assertIsDefinedOrThrow } from './validation/assertIsDefinedOrThrow';
 export { emailSchema } from './validation/emailSchema';
 export { escapeForIlike } from './validation/escapeForIlike';
