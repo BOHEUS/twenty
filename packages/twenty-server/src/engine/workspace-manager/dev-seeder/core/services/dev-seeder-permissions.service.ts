@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 
-import { PermissionFlagType } from 'twenty-shared/constants';
+import { SystemPermissionFlag } from 'twenty-shared/constants';
 import { WorkspaceActivationStatus } from 'twenty-shared/workspace';
 import { DataSource } from 'typeorm';
 
@@ -15,6 +15,7 @@ import { RoleTargetService } from 'src/engine/metadata-modules/role-target/servi
 import { RoleDTO } from 'src/engine/metadata-modules/role/dtos/role.dto';
 import { RoleService } from 'src/engine/metadata-modules/role/role.service';
 import { WorkspaceActivationRoleService } from 'src/engine/metadata-modules/role/services/workspace-activation-role.service';
+import { InboxRoleWideAccessService } from 'src/engine/permissions/inbox-thread-access/services/inbox-role-wide-access.service';
 import { ChannelVisibilityRoleWideAccessRevokeService } from 'src/engine/permissions/channel-visibility/services/channel-visibility-role-wide-access-revoke.service';
 import { RoleAssignmentWriteService } from 'src/engine/permissions/role-assignment/role-assignment-write.service';
 import { InjectWorkspaceScopedRepository } from 'src/engine/twenty-orm/workspace-scoped-repository/inject-workspace-scoped-repository.decorator';
@@ -38,6 +39,7 @@ export class DevSeederPermissionsService {
     private readonly workspaceActivationRoleService: WorkspaceActivationRoleService,
     private readonly roleAssignmentWriteService: RoleAssignmentWriteService,
     private readonly channelVisibilityRoleWideAccessRevokeService: ChannelVisibilityRoleWideAccessRevokeService,
+    private readonly inboxRoleWideAccessService: InboxRoleWideAccessService,
     private readonly objectPermissionService: ObjectPermissionService,
     @InjectWorkspaceScopedRepository(ObjectMetadataEntity)
     private readonly objectMetadataRepository: WorkspaceScopedRepository<ObjectMetadataEntity>,
@@ -89,7 +91,6 @@ export class DevSeederPermissionsService {
           USER_WORKSPACE_DATA_SEED_IDS.JANE,
           USER_WORKSPACE_DATA_SEED_IDS.JONY,
           USER_WORKSPACE_DATA_SEED_IDS.PHIL,
-          ...Object.values(RANDOM_USER_WORKSPACE_IDS),
         ];
       } else {
         adminUserWorkspaceId = USER_WORKSPACE_DATA_SEED_IDS.JANE;
@@ -194,6 +195,10 @@ export class DevSeederPermissionsService {
     await this.channelVisibilityRoleWideAccessRevokeService.revokeRoleWideAccess(
       { workspaceId },
     );
+    await this.inboxRoleWideAccessService.revokeOrThrow({
+      workspaceId,
+      isDryRun: false,
+    });
 
     await this.coreDataSource
       .getRepository(WorkspaceEntity)
@@ -225,7 +230,8 @@ export class DevSeederPermissionsService {
         icon: 'IconSpy',
         canUpdateAllSettings: false,
         canAccessAllTools: false,
-        canAccessAllAgentChatChannels: false,
+        canAccessAllInboxChannels: false,
+        canAccessAllApplications: false,
         canReadAllObjectRecords: true,
         canUpdateAllObjectRecords: false,
         canSoftDeleteAllObjectRecords: false,
@@ -237,7 +243,7 @@ export class DevSeederPermissionsService {
       workspaceId,
       input: {
         roleId: impersonateOnlyRole.id,
-        permissionFlagKeys: [PermissionFlagType.IMPERSONATE],
+        permissionFlagUniversalIdentifiers: [SystemPermissionFlag.IMPERSONATE],
       },
     });
 
@@ -258,7 +264,8 @@ export class DevSeederPermissionsService {
         icon: 'IconUser',
         canUpdateAllSettings: false,
         canAccessAllTools: false,
-        canAccessAllAgentChatChannels: false,
+        canAccessAllInboxChannels: false,
+        canAccessAllApplications: false,
         canReadAllObjectRecords: true,
         canUpdateAllObjectRecords: false,
         canSoftDeleteAllObjectRecords: false,
@@ -289,7 +296,8 @@ export class DevSeederPermissionsService {
         icon: 'custom',
         canUpdateAllSettings: true,
         canAccessAllTools: true,
-        canAccessAllAgentChatChannels: true,
+        canAccessAllInboxChannels: true,
+        canAccessAllApplications: true,
         canReadAllObjectRecords: true,
         canUpdateAllObjectRecords: true,
         canSoftDeleteAllObjectRecords: true,

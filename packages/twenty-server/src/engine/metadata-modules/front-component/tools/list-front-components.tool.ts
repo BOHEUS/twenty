@@ -1,7 +1,7 @@
 import { ToolCategory } from 'twenty-shared/ai';
 import { z } from 'zod';
 
-import { canCallerReachApplication } from 'src/engine/core-modules/application/utils/can-caller-reach-application.util';
+import { isApplicationInCallingApplicationScope } from 'src/engine/core-modules/application/utils/is-application-in-calling-application-scope.util';
 import { DefineTool } from 'src/engine/core-modules/tool-provider/decorators/define-tool.decorator';
 import { BaseTool } from 'src/engine/core-modules/tool-provider/interfaces/base-tool.interface';
 import { type ToolExecuteArgs } from 'src/engine/core-modules/tool-provider/types/tool-execute-args.type';
@@ -9,7 +9,7 @@ import { type ToolOutput } from 'src/engine/core-modules/tool/types/tool-output.
 import { FRONT_COMPONENT_READ_ACCESS_POLICY } from 'src/engine/metadata-modules/front-component/constants/front-component-read-access-policy.constant';
 import { FrontComponentService } from 'src/engine/metadata-modules/front-component/front-component.service';
 
-const listFrontComponentsInputSchema = z.object({});
+const listFrontComponentsInputSchema = z.strictObject({});
 
 @DefineTool({
   name: 'list_front_components',
@@ -38,7 +38,7 @@ export class ListFrontComponentsTool extends BaseTool<
       await this.frontComponentService.findAll(workspaceId)
     )
       .filter((frontComponent) =>
-        canCallerReachApplication({
+        isApplicationInCallingApplicationScope({
           callingApplication: application,
           applicationId: frontComponent.applicationId,
           operation: 'read',

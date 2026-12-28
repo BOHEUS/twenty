@@ -2,7 +2,6 @@ import { styled } from '@linaria/react';
 import { useLingui } from '@lingui/react/macro';
 import { isDefined } from 'twenty-shared/utils';
 import { ApprovalCard } from 'twenty-ui/components/feedback';
-import { CountPager } from 'twenty-ui/components/navigation';
 import { Button } from 'twenty-ui/primitives/input';
 import { OverflowingTextWithTooltip } from 'twenty-ui/primitives/typography';
 import { themeCssVariables } from 'twenty-ui/theme';
@@ -10,6 +9,7 @@ import { themeCssVariables } from 'twenty-ui/theme';
 import { AiChatApprovalOutcome } from '@/ai-chat/tool-calls/components/AiChatApprovalOutcome';
 import { AiChatApprovalStack } from '@/ai-chat/tool-calls/components/AiChatApprovalStack';
 import { type AiChatApprovalReviewCard } from '@/ai-chat/tool-calls/types/AiChatApprovalReviewCard';
+import { getAiChatApprovalBackCardCount } from '@/ai-chat/tool-calls/utils/getAiChatApprovalBackCardCount';
 import { TooltipDelay } from '@/ui/layout/tooltip/constants/TooltipDelay';
 
 const StyledDeck = styled.div`
@@ -52,25 +52,21 @@ const StyledEmpty = styled.div`
 type AiChatApprovalReviewDeckProps = {
   cards: readonly AiChatApprovalReviewCard[];
   activeIndex: number;
-  onActiveIndexChange: (index: number) => void;
   onRequestApproval: (cardIds: string[]) => void;
   onDeny: (cardId: string) => void;
   getApproveAllLabel?: (pendingCardCount: number) => string;
-  previousLabel?: string;
-  nextLabel?: string;
   disabled?: boolean;
+  isHeightLimited?: boolean;
 };
 
 export const AiChatApprovalReviewDeck = ({
   cards,
   activeIndex,
-  onActiveIndexChange,
   onRequestApproval,
   onDeny,
   getApproveAllLabel,
-  previousLabel,
-  nextLabel,
   disabled = false,
+  isHeightLimited = false,
 }: AiChatApprovalReviewDeckProps) => {
   const { t } = useLingui();
   const activeCard = cards[activeIndex];
@@ -84,21 +80,17 @@ export const AiChatApprovalReviewDeck = ({
   const hasSelectedItems = pendingCards.some((card) => card.selectedCount > 0);
   const isActiveCardPending = activeCard.status === 'pending';
   const canApproveActiveCard =
-    !disabled &&
-    isActiveCardPending &&
-    !activeCard.isApprovalDisabled &&
-    activeCard.selectedCount > 0;
-  const canApproveAll =
-    !disabled &&
-    hasSelectedItems &&
-    pendingCards.every((card) => !card.isApprovalDisabled);
+    !disabled && isActiveCardPending && activeCard.selectedCount > 0;
+  const canApproveAll = !disabled && hasSelectedItems;
   const pendingCardCount = pendingCards.length;
   const selectionSummary = t`${activeCard.selectedCount} selected · ${activeCard.skippedCount} skipped`;
-  const hint = activeCard.skippedCount > 0 ? selectionSummary : activeCard.hint;
 
   return (
     <StyledDeck aria-label={t`Approval review`} role="region">
-      <AiChatApprovalStack cardCount={cards.length}>
+      <AiChatApprovalStack
+        backCardCount={getAiChatApprovalBackCardCount({ activeIndex, cards })}
+        isHeightLimited={isHeightLimited}
+      >
         <ApprovalCard
           role="group"
           aria-label={activeCard.ariaLabel ?? activeCard.title}
@@ -120,20 +112,9 @@ export const AiChatApprovalReviewDeck = ({
               {activeCard.titleAccessory}
             </StyledTitleContent>
           }
-          hint={hint}
+          hint={activeCard.skippedCount > 0 ? selectionSummary : undefined}
           actions={
             <StyledActions>
-              {cards.length > 1 && (
-                <CountPager
-                  index={activeIndex}
-                  count={cards.length}
-                  disabled={disabled}
-                  onIndexChange={onActiveIndexChange}
-                  positionText={`${activeIndex + 1}/${cards.length}`}
-                  previousLabel={previousLabel ?? t`Previous approval`}
-                  nextLabel={nextLabel ?? t`Next approval`}
-                />
-              )}
               <Button
                 size="sm"
                 variant="outline"
@@ -170,11 +151,7 @@ export const AiChatApprovalReviewDeck = ({
           <StyledStatus role="status" aria-atomic="true">
             {!isActiveCardPending && (
               <StyledOutcome>
-                <AiChatApprovalOutcome
-                  status={activeCard.status}
-                  message={activeCard.outcomeMessage}
-                  progress={activeCard.progress}
-                />
+                <AiChatApprovalOutcome status={activeCard.status} />
               </StyledOutcome>
             )}
           </StyledStatus>

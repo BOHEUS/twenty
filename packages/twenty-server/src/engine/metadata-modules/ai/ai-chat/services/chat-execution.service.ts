@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { convertToModelMessages, hasToolCall } from 'ai';
+import { convertToModelMessages, hasToolCall, type ToolSet } from 'ai';
 import {
-  AgentChatThreadConversationType,
+  InboxThreadConversationType,
   ATTACH_CONVERSATION_TO_RECORDS_TOOL_NAME,
   COMPLETE_WORKSPACE_SETUP_TOOL_NAME,
   type ExtendedUIMessage,
@@ -10,7 +10,7 @@ import {
 } from 'twenty-shared/ai';
 import { type APP_LOCALES } from 'twenty-shared/translations';
 import { AppPath, FeatureFlagKey } from 'twenty-shared/types';
-import { getAppPath, isDefined } from 'twenty-shared/utils';
+import { getAppPath, isDefined, isEmptyObject } from 'twenty-shared/utils';
 
 import { getAuthContextApplication } from 'src/engine/core-modules/auth/utils/get-auth-context-application.util';
 import { type CodeExecutionStreamEmitter } from 'src/engine/core-modules/tool/types/code-execution-stream-emitter.type';
@@ -21,6 +21,7 @@ import { FeatureFlagService } from 'src/engine/core-modules/feature-flag/service
 import { type ToolContext } from 'src/engine/core-modules/tool-provider/types/tool-context.type';
 import { UsageOperationType } from 'src/engine/core-modules/usage/enums/usage-operation-type.enum';
 import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspace.entity';
+import { AGENT_WAIT_PROMPT } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/constants/agent-wait-prompt.constant';
 import { AgentActorContextService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-actor-context.service';
 import {
   type AgentStepLoopInput,
@@ -29,24 +30,24 @@ import {
 } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-turn.service';
 import { replaceUnsupportedFileParts } from 'src/engine/metadata-modules/ai/ai-agent-execution/utils/replace-unsupported-file-parts.util';
 import { type BrowsingContextType } from 'src/engine/metadata-modules/ai/ai-agent/types/browsing-context.type';
-import { AGENT_CHAT_KEEPALIVE_INTERVAL_MS } from 'src/engine/metadata-modules/ai/ai-chat/constants/agent-chat-keepalive-interval-ms.constant';
+import { INBOX_KEEPALIVE_INTERVAL_MS } from 'src/engine/metadata-modules/ai/ai-chat/constants/inbox-keepalive-interval-ms.constant';
 import { AI_CHAT_INSTRUCTION_SECTIONS } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-instruction-sections.constant';
 import { AI_CHAT_EXCLUDED_TOOL_NAMES } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-excluded-tool-names.constant';
 import { AI_CHAT_STREAM_FUNCTION_ID } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-stream-function-id.constant';
 import { AI_CHAT_TOOL_NAMES_TO_PRELOAD } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-tool-names-to-preload.constant';
 import { AI_CHAT_WORKSPACE_SETUP_STREAM_FUNCTION_ID } from 'src/engine/metadata-modules/ai/ai-chat/constants/ai-chat-workspace-setup-stream-function-id.constant';
-import { AgentChatActorService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-actor.service';
-import { AgentChatMessageReactionService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-message-reaction.service';
+import { InboxActorService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-actor.service';
+import { InboxMessageReactionService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-message-reaction.service';
 import { MessagePruningService } from 'src/engine/metadata-modules/ai/ai-chat/services/message-pruning.service';
 import { createReactToMessageTool } from 'src/engine/metadata-modules/ai/ai-chat/tools/react-to-message.tool';
 import { createWorkspaceSetupAskQuestionTool } from 'src/engine/metadata-modules/ai/ai-chat/tools/ask-question.tool';
 import { createHumanInputTools } from 'src/engine/metadata-modules/ai/ai-chat/tools/create-human-input-tools.util';
 import { createCompleteWorkspaceSetupTool } from 'src/engine/metadata-modules/ai/ai-chat/tools/complete-workspace-setup.tool';
-import { type AgentChatSender } from 'src/engine/metadata-modules/ai/ai-chat/types/agent-chat-sender.type';
-import { type AgentChatAuthorizedConversation } from 'src/engine/metadata-modules/ai/ai-chat/types/agent-chat-authorized-conversation.type';
+import { type InboxSender } from 'src/engine/metadata-modules/ai/ai-chat/types/inbox-sender.type';
+import { type InboxAuthorizedConversation } from 'src/engine/metadata-modules/ai/ai-chat/types/inbox-authorized-conversation.type';
 import { type SystemPromptSection } from 'src/engine/metadata-modules/ai/ai-chat/types/system-prompt-section.type';
 import { type UploadedFileReference } from 'src/engine/metadata-modules/ai/ai-chat/types/uploaded-file-reference.type';
-import { buildAgentChatThreadMembers } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-agent-chat-thread-members.util';
+import { buildInboxThreadMembers } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-inbox-thread-members.util';
 import { WorkspaceSchemaCardService } from 'src/engine/core-modules/tool-provider/services/workspace-schema-card.service';
 import { type WorkspaceSchemaObject } from 'src/engine/core-modules/tool-provider/types/workspace-schema-object.type';
 import { buildFullSystemPrompt } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-full-system-prompt.util';
@@ -56,7 +57,7 @@ import { collectUploadedFileReferences } from 'src/engine/metadata-modules/ai/ai
 import { createTurnAuthorizer } from 'src/engine/metadata-modules/ai/ai-chat/utils/create-turn-authorizer.util';
 import { extractCodeInterpreterFiles } from 'src/engine/metadata-modules/ai/ai-chat/utils/extract-code-interpreter-files.util';
 import { formatErrorWithCause } from 'src/utils/format-error-with-cause.util';
-import { getAgentChatThreadMemberIds } from 'src/engine/metadata-modules/ai/ai-chat/utils/get-agent-chat-thread-member-ids.util';
+import { getInboxThreadMemberIds } from 'src/engine/metadata-modules/ai/ai-chat/utils/get-inbox-thread-member-ids.util';
 import { getWorkspaceSetupSystemPrompt } from 'src/engine/metadata-modules/ai/ai-chat/utils/get-workspace-setup-system-prompt.util';
 import { hasNoAssistantMessage } from 'src/engine/metadata-modules/ai/ai-chat/utils/has-no-assistant-message.util';
 import { hasSucceededWorkspaceSetupCompletion } from 'src/engine/metadata-modules/ai/ai-chat/utils/has-succeeded-workspace-setup-completion.util';
@@ -65,8 +66,8 @@ import { injectMessageTimestamps } from 'src/engine/metadata-modules/ai/ai-chat/
 import { sanitizeMessagePartsForModel } from 'src/engine/metadata-modules/ai/ai-chat/utils/sanitize-message-parts-for-model.util';
 import { splitContextInstructions } from 'src/engine/metadata-modules/ai/ai-chat/utils/split-context-instructions.util';
 import { tagAiChatExecutionScope } from 'src/engine/metadata-modules/ai/ai-chat/utils/tag-ai-chat-execution-scope.util';
-import { AgentMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-message-role.enum';
-import { type AgentChatThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-chat-thread.workspace-entity';
+import { InboxMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/inbox-message-role.enum';
+import { type InboxThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/inbox-thread.workspace-entity';
 import { type AiModelConfig } from 'src/engine/metadata-modules/ai/ai-models/types/ai-model-config.type';
 import { getChatModelId } from 'src/engine/metadata-modules/ai/ai-models/utils/get-chat-model-id.util';
 import {
@@ -76,15 +77,16 @@ import {
 import { SkillService } from 'src/engine/metadata-modules/skill/skill.service';
 import { WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 
-type ChatExecutionOptions = {
+export type ChatExecutionOptions = {
   workspace: WorkspaceEntity;
   userWorkspaceId: string;
-  sender: AgentChatSender;
-  authorizedConversation: AgentChatAuthorizedConversation;
+  sender: InboxSender;
+  authorizedConversation: InboxAuthorizedConversation;
   streamId: string;
   turnId: string;
   messages: ExtendedUIMessage[];
   browsingContext: BrowsingContextType | null;
+  waitTools: ToolSet;
   onCodeExecutionUpdate: CodeExecutionStreamEmitter;
   onCompaction: () => void;
   modelId?: string;
@@ -95,10 +97,7 @@ type ChatExecutionOptions = {
   >;
 };
 
-type ChatExecutionResult = Pick<
-  AgentTurn,
-  'stream' | 'modelConfig' | 'getStopReason'
-> & {
+type ChatExecutionResult = AgentTurn & {
   getStreamError: () => unknown;
 };
 
@@ -131,8 +130,8 @@ export class ChatExecutionService {
     private readonly workspaceDomainsService: WorkspaceDomainsService,
     private readonly codeInterpreterService: CodeInterpreterService,
     private readonly messagePruningService: MessagePruningService,
-    private readonly chatActorService: AgentChatActorService,
-    private readonly agentChatMessageReactionService: AgentChatMessageReactionService,
+    private readonly chatActorService: InboxActorService,
+    private readonly inboxMessageReactionService: InboxMessageReactionService,
     private readonly featureFlagService: FeatureFlagService,
     private readonly agentTurnService: AgentTurnService,
     private readonly workspaceCacheService: WorkspaceCacheService,
@@ -148,6 +147,7 @@ export class ChatExecutionService {
     turnId,
     messages,
     browsingContext,
+    waitTools,
     onCodeExecutionUpdate,
     onCompaction,
     modelId,
@@ -165,7 +165,7 @@ export class ChatExecutionService {
           sender,
         }),
       authorization: authorizedConversation,
-      maxAgeMs: AGENT_CHAT_KEEPALIVE_INTERVAL_MS,
+      maxAgeMs: INBOX_KEEPALIVE_INTERVAL_MS,
     });
     const resolveExecutionContext = async (): Promise<ToolContext> => {
       const { authContext: currentAuthContext } =
@@ -203,8 +203,8 @@ export class ChatExecutionService {
       await this.workspaceCacheService.getOrRecompute(workspace.id, [
         'flatWorkspaceMemberMaps',
       ]);
-    const threadMembers = buildAgentChatThreadMembers({
-      workspaceMemberIds: getAgentChatThreadMemberIds(thread),
+    const threadMembers = buildInboxThreadMembers({
+      workspaceMemberIds: getInboxThreadMemberIds(thread),
       workspaceMemberById: flatWorkspaceMemberMaps.byId,
     });
     const executionProfile = await this.buildExecutionProfile({
@@ -213,6 +213,7 @@ export class ChatExecutionService {
       userWorkspaceId,
       messages,
       browsingContext,
+      waitTools,
       toolContext,
     });
 
@@ -302,7 +303,7 @@ export class ChatExecutionService {
             userContext,
             threadMembers,
             canMentionThreadMembers: executionProfile.canMentionThreadMembers,
-            userWorkspaceId,
+            workspaceMemberId: authContext.workspaceMemberId,
           });
 
         return {
@@ -353,9 +354,10 @@ export class ChatExecutionService {
     userWorkspaceId,
     messages,
     browsingContext,
+    waitTools,
     toolContext,
-  }: {
-    thread: Pick<AgentChatThreadWorkspaceEntity, 'id' | 'conversationType'>;
+  }: Pick<ChatExecutionOptions, 'waitTools'> & {
+    thread: Pick<InboxThreadWorkspaceEntity, 'id' | 'conversationType'>;
     workspace: Pick<
       WorkspaceEntity,
       'id' | 'aiChatAssistantProfile' | 'aiAdditionalInstructions'
@@ -380,7 +382,7 @@ export class ChatExecutionService {
     } satisfies Partial<ChatExecutionProfile>;
 
     if (
-      thread.conversationType === AgentChatThreadConversationType.DIRECT_MESSAGE
+      thread.conversationType === InboxThreadConversationType.DIRECT_MESSAGE
     ) {
       return {
         ...baseProfile,
@@ -404,9 +406,17 @@ export class ChatExecutionService {
       });
     const latestUserMessage = [...messages]
       .reverse()
-      .find((message) => message.role === AgentMessageRole.USER);
+      .find((message) => message.role === InboxMessageRole.USER);
+    // a paused conversation shows as waiting in the inbox only
+    const offeredWaitTools = isAiChatInboxEnabled ? waitTools : {};
     const assistantProfile: ChatExecutionProfile = {
       ...baseProfile,
+      instructionSections: [
+        ...baseProfile.instructionSections,
+        ...(isEmptyObject(offeredWaitTools)
+          ? []
+          : [{ title: 'Waiting', content: AGENT_WAIT_PROMPT }]),
+      ],
       toolset: {
         registryAccess: {
           type: 'assistant',
@@ -421,14 +431,14 @@ export class ChatExecutionService {
           },
           preloadedToolNames: AI_CHAT_TOOL_NAMES_TO_PRELOAD,
         },
-        pausingTools: createHumanInputTools(),
+        pausingTools: { ...createHumanInputTools(), ...offeredWaitTools },
         canProposeToolCalls: true,
         extraTools:
           isAiChatInboxEnabled && isDefined(latestUserMessage)
             ? {
                 [REACT_TO_MESSAGE_TOOL_NAME]: createReactToMessageTool({
                   reactToLatestMemberMessage: (emoji) =>
-                    this.agentChatMessageReactionService.addAssistantReaction({
+                    this.inboxMessageReactionService.addAssistantReaction({
                       messageId: latestUserMessage.id,
                       emoji,
                       workspaceId: workspace.id,

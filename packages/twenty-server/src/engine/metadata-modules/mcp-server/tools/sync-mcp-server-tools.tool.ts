@@ -9,7 +9,7 @@ import { MCP_SERVER_WRITE_ACCESS_POLICY } from 'src/engine/metadata-modules/mcp-
 import { McpServerService } from 'src/engine/metadata-modules/mcp-server/mcp-server.service';
 import { buildMcpServerToolOutput } from 'src/engine/metadata-modules/mcp-server/tools/utils/build-mcp-server-tool-output.util';
 
-const syncMcpServerToolsInputSchema = z.object({
+const syncMcpServerToolsInputSchema = z.strictObject({
   id: z.uuid().describe('MCP server ID, from list_mcp_servers'),
 });
 
@@ -41,7 +41,7 @@ export class SyncMcpServerToolsTool extends BaseTool<
     await this.mcpServerService.assertCallerCanManageOrThrow({
       id,
       workspaceId: context.workspaceId,
-      callingApplication: context.application,
+      caller: context,
     });
 
     const mcpServer = await this.mcpServerService.syncTools({

@@ -10,6 +10,8 @@ import { getEmptyFlatEntityValidationError } from 'src/engine/workspace-manager/
 import { type UniversalFlatEntityValidationArgs } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/types/universal-flat-entity-validation-args.type';
 import { getInvalidViewFilterValueAndSelectOptionErrors } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-invalid-view-filter-value-and-select-option-errors.util';
 import { getIncompatibleViewFilterOperandError } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-incompatible-view-filter-operand-error.util';
+import { getViewFilterGroupMapsToValidateAgainst } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/get-view-filter-group-maps-to-validate-against.util';
+import { validateFlatViewFilterFieldPath } from 'src/engine/workspace-manager/workspace-migration/workspace-migration-builder/validators/utils/validate-flat-view-filter-field-path.util';
 
 export const validateFlatViewFilterCreation = ({
   flatEntityToValidate: flatViewFilterToValidate,
@@ -20,6 +22,7 @@ export const validateFlatViewFilterCreation = ({
     flatFieldMetadataOptionMaps,
     flatViewFilterGroupMaps,
   },
+  buildOptions,
 }: UniversalFlatEntityValidationArgs<
   typeof ALL_METADATA_NAME.viewFilter
 >): FailedFlatEntityValidation<'viewFilter', 'create'> => {
@@ -70,6 +73,18 @@ export const validateFlatViewFilterCreation = ({
       userFriendlyMessage: msg`Field metadata not found`,
     });
   } else {
+    if (isDefined(referencedView)) {
+      validationResult.errors.push(
+        ...validateFlatViewFilterFieldPath({
+          flatViewFilter: flatViewFilterToValidate,
+          flatFieldMetadata: referencedFieldMetadata,
+          objectMetadataUniversalIdentifier:
+            referencedView.objectMetadataUniversalIdentifier,
+          flatFieldMetadataMaps,
+        }),
+      );
+    }
+
     let relationTargetFieldType: FieldMetadataType | undefined;
 
     if (
@@ -114,7 +129,10 @@ export const validateFlatViewFilterCreation = ({
     const referencedViewFilterGroup = findFlatEntityByUniversalIdentifier({
       universalIdentifier:
         flatViewFilterToValidate.viewFilterGroupUniversalIdentifier,
-      flatEntityMaps: flatViewFilterGroupMaps,
+      flatEntityMaps: getViewFilterGroupMapsToValidateAgainst({
+        flatEntityMaps: flatViewFilterGroupMaps,
+        buildOptions,
+      }),
     });
 
     if (!isDefined(referencedViewFilterGroup)) {

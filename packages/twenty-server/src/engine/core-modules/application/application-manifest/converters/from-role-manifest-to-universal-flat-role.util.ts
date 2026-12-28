@@ -21,8 +21,8 @@ export const fromRoleManifestToUniversalFlatRole = ({
     icon: roleManifest.icon ?? null,
     canUpdateAllSettings: roleManifest.canUpdateAllSettings ?? false,
     canAccessAllTools: roleManifest.canAccessAllTools ?? false,
-    canAccessAllAgentChatChannels:
-      roleManifest.canAccessAllAgentChatChannels ?? false,
+    canAccessAllInboxChannels: roleManifest.canAccessAllInboxChannels ?? false,
+    canAccessAllApplications: roleManifest.canAccessAllApplications ?? false,
     canReadAllObjectRecords: recordsPermissions.canReadAllRecords ?? false,
     canCreateAllObjectRecords:
       recordsPermissions.canCreateAllRecords ??
@@ -46,6 +46,7 @@ export const fromRoleManifestToUniversalFlatRole = ({
     rolePermissionFlagUniversalIdentifiers: [],
     rowLevelPermissionPredicateUniversalIdentifiers: [],
     agentChatChannelRoleUniversalIdentifiers: [],
+    roleApplicationUniversalIdentifiers: [],
     rowLevelPermissionPredicateGroupUniversalIdentifiers: [],
     createdAt: now,
     updatedAt: now,

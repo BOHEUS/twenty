@@ -1,26 +1,25 @@
-import { AgentChatInboxDeliveryReason } from 'src/engine/metadata-modules/ai/ai-chat/enums/agent-chat-inbox-delivery-reason.enum';
+import { InboxDeliveryReason } from 'src/engine/metadata-modules/ai/ai-chat/enums/inbox-delivery-reason.enum';
 import { randomUUID } from 'node:crypto';
 
 import { parse } from 'graphql';
 import { buildFallbackProposedToolCall } from 'twenty-shared/ai';
-import { FeatureFlagKey } from 'twenty-shared/types';
 import { answerToolCall } from 'test/integration/graphql/suites/workflow/utils/answer-tool-call.util';
 import { makeMetadataApiRequest } from 'test/integration/metadata/suites/utils/make-metadata-api-request.util';
-import { destroyAgentChatThread } from 'test/integration/utils/destroy-agent-chat-thread.util';
+import { destroyInboxThread } from 'test/integration/utils/destroy-inbox-thread.util';
 import { getAppProviderByClassName } from 'test/integration/utils/get-app-provider-by-class-name.util';
 
-import { type FeatureFlagService } from 'src/engine/core-modules/feature-flag/services/feature-flag.service';
-import { MessageQueue } from 'src/engine/core-modules/message-queue/message-queue.constants';
-import { type MessageQueueService } from 'src/engine/core-modules/message-queue/services/message-queue.service';
 import { type ToolRegistryService } from 'src/engine/core-modules/tool-provider/services/tool-registry.service';
-import { getQueueToken } from 'src/engine/core-modules/message-queue/utils/get-queue-token.util';
 import { buildProposeToolCallPendingOutput } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/propose-tool-call.pausing-tool';
 import { type ToolCallAnswer } from 'src/engine/metadata-modules/ai/ai-tool-call-answer/types/tool-call-answer.type';
-import { AgentMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/agent-message-role.enum';
-import { type AgentChatInboxDeliveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-inbox-delivery.service';
-import { type AgentChatSharingService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-sharing.service';
-import { type AgentChatService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat.service';
-import { type AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
+import { InboxMessageRole } from 'src/engine/metadata-modules/ai/ai-history/enums/inbox-message-role.enum';
+import { type InboxDeliveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-delivery.service';
+import { type InboxSharingService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-sharing.service';
+import { type PendingWakeUpService } from 'src/engine/core-modules/pending-wake-up/services/pending-wake-up.service';
+import { type AgentRunSuspensionService } from 'src/engine/metadata-modules/ai/ai-agent-execution/services/agent-run-suspension.service';
+import { type InboxMemberConversationCallerService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-member-conversation-caller.service';
+import { buildAssistantRunSpec } from 'src/engine/metadata-modules/ai/ai-chat/utils/build-assistant-run-spec.util';
+import { type InboxService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox.service';
+import { type InboxThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread.service';
 import { type AgentConversationWriterService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-writer.service';
 import { createAskQuestionTool } from 'src/engine/metadata-modules/ai/ai-chat/tools/ask-question.tool';
 import { type AiModelRegistryService } from 'src/engine/metadata-modules/ai/ai-models/services/ai-model-registry.service';
@@ -29,18 +28,14 @@ import { SEED_APPLE_WORKSPACE_ID } from 'src/engine/workspace-manager/dev-seeder
 import { USER_WORKSPACE_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/core/utils/seed-user-workspaces.util';
 import { WORKSPACE_MEMBER_DATA_SEED_IDS } from 'src/engine/workspace-manager/dev-seeder/data/constants/workspace-member-data-seeds.constant';
 
-const getFeatureFlagService = () =>
-  getAppProviderByClassName<FeatureFlagService>('FeatureFlagService');
 const getInboxDeliveryService = () =>
-  getAppProviderByClassName<AgentChatInboxDeliveryService>(
-    'AgentChatInboxDeliveryService',
-  );
-const getAgentChatThreadService = () =>
-  getAppProviderByClassName<AgentChatThreadService>('AgentChatThreadService');
+  getAppProviderByClassName<InboxDeliveryService>('InboxDeliveryService');
+const getInboxThreadService = () =>
+  getAppProviderByClassName<InboxThreadService>('InboxThreadService');
 const getToolRegistryService = () =>
   getAppProviderByClassName<ToolRegistryService>('ToolRegistryService');
 const getSharingService = () =>
-  getAppProviderByClassName<AgentChatSharingService>('AgentChatSharingService');
+  getAppProviderByClassName<InboxSharingService>('InboxSharingService');
 
 const workspaceId = SEED_APPLE_WORKSPACE_ID;
 const schema = getWorkspaceSchemaName(workspaceId);
@@ -61,9 +56,9 @@ const buildProposalInput = (companyName: string) => ({
 
 describe('Answering a chat tool call', () => {
   const threadId = randomUUID();
-  let chat: AgentChatService;
-  let enqueueStream: jest.SpyInstance;
-  let wasRecordSharingEnabled: boolean;
+  let chat: InboxService;
+  let runSuspension: AgentRunSuspensionService;
+  let continueRun: jest.SpyInstance;
   const spies: jest.SpyInstance[] = [];
 
   const pauseOnQuestions = async (...toolCallIds: string[]) => {
@@ -72,7 +67,7 @@ describe('Answering a chat tool call', () => {
       threadId,
       workspaceMemberId,
       uiMessage: {
-        role: AgentMessageRole.USER,
+        role: InboxMessageRole.USER,
         parts: [{ type: 'text', text: 'Draft a quote' }],
       },
     });
@@ -101,6 +96,22 @@ describe('Answering a chat tool call', () => {
       `UPDATE "${schema}"."inboxThread" SET "pendingQuestionMessageId" = $1 WHERE id = $2`,
       [assistantMessageId, threadId],
     );
+    await runSuspension.suspend({
+      workspaceId,
+      threadId,
+      condition: { type: 'ANSWER', threadId },
+      suspension: {
+        caller: getAppProviderByClassName<InboxMemberConversationCallerService>(
+          'InboxMemberConversationCallerService',
+        ).buildCaller({
+          threadId,
+          sender: { userWorkspaceId, applicationId: null },
+        }),
+        runSpec: buildAssistantRunSpec({ title: '', modelId: null }),
+        summary: null,
+        continuationCount: 0,
+      },
+    });
 
     return { assistantMessageId };
   };
@@ -187,6 +198,19 @@ describe('Answering a chat tool call', () => {
       response: { selectedOptionIndices: [1] },
     });
 
+  const expectRunContinuedAsAnswerer = () =>
+    expect(continueRun).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId,
+        outcome: {
+          type: 'ANSWERED',
+          answer: expect.objectContaining({
+            answeredBy: { userWorkspaceId, applicationId: null },
+          }),
+        },
+      }),
+    );
+
   const readPendingQuestionMessageId = async () =>
     (
       await global.testDataSource.query(
@@ -214,14 +238,14 @@ describe('Answering a chat tool call', () => {
       workspaceMemberId,
       threadId,
       workspaceMemberIds: [WORKSPACE_MEMBER_DATA_SEED_IDS.JONY],
-      reason: AgentChatInboxDeliveryReason.RECIPIENT,
+      reason: InboxDeliveryReason.RECIPIENT,
     });
     await inboxDeliveryService.deliverThreadToMemberInboxes({
       workspaceId,
       workspaceMemberId: WORKSPACE_MEMBER_DATA_SEED_IDS.JONY,
       threadId,
       workspaceMemberIds: [workspaceMemberId],
-      reason: AgentChatInboxDeliveryReason.MENTION,
+      reason: InboxDeliveryReason.MENTION,
     });
   };
 
@@ -253,17 +277,7 @@ describe('Answering a chat tool call', () => {
     });
 
   beforeAll(async () => {
-    chat = getAppProviderByClassName<AgentChatService>('AgentChatService');
-    wasRecordSharingEnabled = await getFeatureFlagService().isFeatureEnabled(
-      FeatureFlagKey.IS_RECORD_LEVEL_SHARING_ENABLED,
-      workspaceId,
-    );
-    await getFeatureFlagService().upsertWorkspaceFeatureFlag({
-      workspaceId,
-      featureFlag: FeatureFlagKey.IS_RECORD_LEVEL_SHARING_ENABLED,
-      value: true,
-    });
-
+    chat = getAppProviderByClassName<InboxService>('InboxService');
     const aiModelRegistryService =
       getAppProviderByClassName<AiModelRegistryService>(
         'AiModelRegistryService',
@@ -277,17 +291,15 @@ describe('Answering a chat tool call', () => {
         .spyOn(aiModelRegistryService, 'validateModelAvailabilityOrThrow')
         .mockReturnValue(undefined as never),
     );
-    enqueueStream = jest
-      .spyOn(
-        global.app.get<MessageQueueService>(
-          getQueueToken(MessageQueue.aiStreamQueue),
-        ),
-        'add',
-      )
-      .mockResolvedValue(undefined as never);
-    spies.push(enqueueStream);
+    runSuspension = getAppProviderByClassName<AgentRunSuspensionService>(
+      'AgentRunSuspensionService',
+    );
+    continueRun = jest
+      .spyOn(runSuspension, 'scheduleContinuation')
+      .mockResolvedValue(undefined);
+    spies.push(continueRun);
 
-    await getAgentChatThreadService().createThread({
+    await getInboxThreadService().createThread({
       workspaceId,
       workspaceMemberId,
       id: threadId,
@@ -297,16 +309,14 @@ describe('Answering a chat tool call', () => {
 
   afterAll(async () => {
     spies.forEach((spy) => spy.mockRestore());
-    await destroyAgentChatThread({ threadId });
-    await getFeatureFlagService().upsertWorkspaceFeatureFlag({
-      workspaceId,
-      featureFlag: FeatureFlagKey.IS_RECORD_LEVEL_SHARING_ENABLED,
-      value: wasRecordSharingEnabled,
-    });
+    await destroyInboxThread({ threadId });
   });
 
   afterEach(async () => {
     await stopStream();
+    await getAppProviderByClassName<PendingWakeUpService>(
+      'PendingWakeUpService',
+    ).cancel({ workspaceId, owner: { type: 'AGENT_RUN', id: threadId } });
   });
 
   it('answers the call once, records the answer, stops waiting and resumes the chat', async () => {
@@ -317,20 +327,10 @@ describe('Answering a chat tool call', () => {
     const response = await answerQuestions('call-answered');
 
     expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.answerToolCall.streamId).toEqual(
-      expect.any(String),
-    );
+    expect(response.body.data.answerToolCall).toEqual({ streamId: null });
     expect(await readToolCallStatus('call-answered')).toBe('answered');
     expect(await readPendingQuestionMessageId()).toBeNull();
-    expect(enqueueStream).toHaveBeenLastCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        threadId,
-        streamId: response.body.data.answerToolCall.streamId,
-        userWorkspaceId,
-      }),
-      expect.anything(),
-    );
+    expectRunContinuedAsAnswerer();
 
     await stopStream();
 
@@ -343,54 +343,22 @@ describe('Answering a chat tool call', () => {
 
   it('resumes the chat only once every question asked together is answered', async () => {
     await pauseOnQuestions('call-first', 'call-last');
-    enqueueStream.mockClear();
+    continueRun.mockClear();
 
     const first = await answerQuestions('call-first');
 
     expect(first.body.errors).toBeUndefined();
-    expect(first.body.data.answerToolCall.streamId).toBeNull();
     expect(await readToolCallStatus('call-first')).toBe('answered');
     expect(await readToolCallStatus('call-last')).toBe('pending');
     expect(await readPendingQuestionMessageId()).not.toBeNull();
-    expect(enqueueStream).not.toHaveBeenCalled();
+    expect(continueRun).not.toHaveBeenCalled();
 
     const last = await answerQuestions('call-last');
 
     expect(last.body.errors).toBeUndefined();
-    expect(last.body.data.answerToolCall.streamId).toEqual(expect.any(String));
     expect(await readPendingQuestionMessageId()).toBeNull();
-    expect(enqueueStream).toHaveBeenCalledTimes(1);
-    expect(enqueueStream).toHaveBeenLastCalledWith(
-      expect.any(String),
-      expect.objectContaining({
-        threadId,
-        streamId: last.body.data.answerToolCall.streamId,
-      }),
-      expect.anything(),
-    );
-  });
-
-  it('resumes the chat in a turn without a message, recorded as the member who answered', async () => {
-    await pauseOnQuestions('call-without-message');
-    enqueueStream.mockClear();
-
-    const response = await answerQuestions('call-without-message');
-
-    expect(response.body.errors).toBeUndefined();
-
-    const { messageId, existingTurnId } = enqueueStream.mock.calls[0][1];
-    const turnMessages = await global.testDataSource.query(
-      `SELECT id FROM "${schema}"."inboxMessage" WHERE "turnId" = $1`,
-      [existingTurnId],
-    );
-    const [turn] = await global.testDataSource.query(
-      `SELECT "createdByWorkspaceMemberId" FROM "${schema}"."agentTurn" WHERE id = $1`,
-      [existingTurnId],
-    );
-
-    expect(messageId).toBeUndefined();
-    expect(turnMessages).toEqual([]);
-    expect(turn.createdByWorkspaceMemberId).toBe(workspaceMemberId);
+    expect(continueRun).toHaveBeenCalledTimes(1);
+    expectRunContinuedAsAnswerer();
   });
 
   it('resolves only the answering member while another request remains pending', async () => {
@@ -400,7 +368,7 @@ describe('Answering a chat tool call', () => {
       workspaceMemberId,
       threadId,
       workspaceMemberIds: [WORKSPACE_MEMBER_DATA_SEED_IDS.JONY],
-      reason: AgentChatInboxDeliveryReason.MENTION,
+      reason: InboxDeliveryReason.MENTION,
     });
     await markAsMentioned();
 
@@ -475,7 +443,7 @@ describe('Answering a chat tool call', () => {
 
   it('runs approved calls only once every call of the step is answered, in proposal order', async () => {
     await pauseOnProposal('batch-first', 'batch-last');
-    enqueueStream.mockClear();
+    continueRun.mockClear();
 
     const executeTool = mockToolExecution();
 
@@ -485,14 +453,13 @@ describe('Answering a chat tool call', () => {
     });
 
     expect(first.body.errors).toBeUndefined();
-    expect(first.body.data.answerToolCall.streamId).toBeNull();
     expect(await readToolCallResult('batch-last')).toMatchObject({
       status: 'queued',
       decidedByWorkspaceMemberId: workspaceMemberId,
     });
     expect(await readToolCallStatus('batch-first')).toBe('pending');
     expect(executeTool).not.toHaveBeenCalled();
-    expect(enqueueStream).not.toHaveBeenCalled();
+    expect(continueRun).not.toHaveBeenCalled();
 
     const last = await decideOn({
       toolCallId: 'batch-first',
@@ -500,7 +467,6 @@ describe('Answering a chat tool call', () => {
     });
 
     expect(last.body.errors).toBeUndefined();
-    expect(last.body.data.answerToolCall.streamId).toEqual(expect.any(String));
     expect(
       executeTool.mock.calls.map(([, toolArguments]) => toolArguments),
     ).toEqual([{ name: 'batch-first' }, { name: 'batch-last' }]);
@@ -513,7 +479,7 @@ describe('Answering a chat tool call', () => {
     }
 
     expect(await readPendingQuestionMessageId()).toBeNull();
-    expect(enqueueStream).toHaveBeenCalledTimes(1);
+    expect(continueRun).toHaveBeenCalledTimes(1);
 
     executeTool.mockRestore();
   });
@@ -534,7 +500,6 @@ describe('Answering a chat tool call', () => {
     });
 
     expect(last.body.errors).toBeUndefined();
-    expect(last.body.data.answerToolCall.streamId).toEqual(expect.any(String));
     expect(executeTool).toHaveBeenCalledTimes(1);
     expect(await readToolCallStatus('rejection-last-approved')).toBe(
       'approved',
@@ -549,7 +514,7 @@ describe('Answering a chat tool call', () => {
 
   it('runs each queued approval as the member who approved it', async () => {
     expect(
-      await getSharingService().shareThreadWithMembers({
+      await getSharingService().findEligibleParticipantWorkspaceMemberIds({
         workspaceId,
         workspaceMemberId,
         threadId,
@@ -691,12 +656,11 @@ describe('Answering a chat tool call', () => {
       'unordered-middle',
       'unordered-last',
     );
-    enqueueStream.mockClear();
+    continueRun.mockClear();
 
     const middle = await answerQuestions('unordered-middle');
 
     expect(middle.body.errors).toBeUndefined();
-    expect(middle.body.data.answerToolCall.streamId).toBeNull();
     expect(await readToolCallStatus('unordered-first')).toBe('pending');
     expect(await readToolCallStatus('unordered-middle')).toBe('answered');
 
@@ -709,9 +673,8 @@ describe('Answering a chat tool call', () => {
     const first = await answerQuestions('unordered-first');
 
     expect(first.body.errors).toBeUndefined();
-    expect(first.body.data.answerToolCall.streamId).toEqual(expect.any(String));
     expect(await readPendingQuestionMessageId()).toBeNull();
-    expect(enqueueStream).toHaveBeenCalledTimes(1);
+    expect(continueRun).toHaveBeenCalledTimes(1);
   });
 
   it('closes every pending call when a message is sent instead of the answers', async () => {
@@ -727,8 +690,13 @@ describe('Answering a chat tool call', () => {
     });
 
     expect(response.body.errors).toBeUndefined();
-    expect(response.body.data.sendChatMessage.queued).toBe(false);
-
+    expect(response.body.data.sendChatMessage.queued).toBe(true);
+    expect(continueRun).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        threadId,
+        outcome: { type: 'MESSAGE_RECEIVED' },
+      }),
+    );
     expect(await readPendingQuestionMessageId()).toBeNull();
 
     for (const toolCallId of ['call-skipped-first', 'call-skipped-last']) {

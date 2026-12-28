@@ -1262,6 +1262,7 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
       ),
       writeTimeComputedRecords,
     });
+    await this.validateWrittenRecordsAreUpdatable(rawRecordsBefore);
 
     await writtenRecordsValidator?.validate({
       writtenRecords: generatedMaps,
@@ -2139,6 +2140,7 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
         })),
         writeTimeComputedRecords,
       });
+      await this.validateWrittenRecordsAreUpdatable(recordsBefore);
     }
 
     if (isDefined(writtenRecordsValidator)) {
@@ -2375,6 +2377,23 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
         updates,
         formatRecords: (rawRecords) =>
           this.formatResult<ObjectRecord[]>(rawRecords),
+        transactionScope: this.buildRecordPermissionTransactionScope(),
+      },
+    );
+  }
+
+  private async validateWrittenRecordsAreUpdatable(
+    records: ObjectRecord[],
+  ): Promise<void> {
+    if (this.options.shouldBypassPermissionChecks || records.length === 0) {
+      return;
+    }
+
+    await this.options.internalContext.recordPermissions.assertWrittenRecordsUpdatableOrThrow(
+      {
+        principals: this.resolvePermissionsPrincipalsOrThrow(),
+        objectMetadataId: this.options.flatObjectMetadata.id,
+        recordIds: records.map(({ id }) => String(id)),
         transactionScope: this.buildRecordPermissionTransactionScope(),
       },
     );
@@ -2666,20 +2685,11 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
           alias: COMPUTED_COLUMN_RECORD_ALIAS,
           objectMetadataId: tableShape.objectMetadataId,
         },
-        ...(tableShape.computedLookupShapes ?? []).flatMap(
-          ({ alias, relationFieldName }) => {
-            const relationShape =
-              tableShape.relationShapeByFieldName[relationFieldName];
-
-            return isDefined(relationShape)
-              ? [
-                  {
-                    alias,
-                    objectMetadataId: relationShape.targetObjectMetadataId,
-                  },
-                ]
-              : [];
-          },
+        ...(tableShape.computedLookupShapes ?? []).map(
+          ({ alias, targetObjectMetadataId }) => ({
+            alias,
+            objectMetadataId: targetObjectMetadataId,
+          }),
         ),
       ];
 
@@ -2881,6 +2891,47 @@ export class WorkspaceRepository<TEntity extends ObjectLiteral = ObjectRecord> {
       .getMany<{ id: string }>();
 
     return readableRelationRecords.map(({ id }) => id);
+  }
+
+  async canReadSomeRecords(): Promise<boolean> {
+    if (this.options.shouldBypassPermissionChecks) {
+      return true;
+    }
+
+    return this.options.internalContext.recordPermissions.canAccessSomeRecords({
+      operationType: 'read',
+      principals: this.resolvePermissionsPrincipalsOrThrow(),
+      objectMetadataId: this.options.flatObjectMetadata.id,
+    });
+  }
+
+  // TODO(@charlesBochet): remove once reads redact the columns a role cannot read instead of throwing
+  async findReadableColumnsSelect(): Promise<Record<string, true>> {
+    const unreadableFieldMetadataIds = this.options.shouldBypassPermissionChecks
+      ? new Set<string>()
+      : await this.options.internalContext.recordFieldPermissions.findUnreadableFields(
+          {
+            principals: this.resolvePermissionsPrincipalsOrThrow(),
+            objectMetadataId: this.options.flatObjectMetadata.id,
+          },
+        );
+
+    return Object.fromEntries(
+      Object.entries(
+        getColumnNameToFieldMetadataIdMap(
+          this.options.flatObjectMetadata,
+          this.options.internalContext.flatFieldMetadataMaps,
+        ),
+      )
+        .filter(
+          ([columnName, fieldMetadataId]) =>
+            !unreadableFieldMetadataIds.has(fieldMetadataId) &&
+            !isDefined(
+              this.options.tableShape.relationShapeByFieldName[columnName],
+            ),
+        )
+        .map(([columnName]) => [columnName, true]),
+    );
   }
 
   async isReadDisabled(): Promise<boolean> {

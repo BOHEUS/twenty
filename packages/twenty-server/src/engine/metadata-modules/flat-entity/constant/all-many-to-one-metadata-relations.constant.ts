@@ -138,7 +138,7 @@ export const ALL_MANY_TO_ONE_METADATA_RELATIONS = {
       isNullable: true,
       universalForeignKey: 'pageLayoutUniversalIdentifier',
     },
-    agentChatChannel: {
+    inboxChannel: {
       metadataName: 'agentChatChannel',
       foreignKey: 'agentChatChannelId',
       inverseOneToManyProperty: 'navigationMenuItems',
@@ -365,6 +365,13 @@ export const ALL_MANY_TO_ONE_METADATA_RELATIONS = {
       isNullable: true,
       universalForeignKey: 'webhookUniversalIdentifier',
     },
+    workflow: {
+      metadataName: 'workflow',
+      foreignKey: 'workflowId',
+      inverseOneToManyProperty: null,
+      isNullable: true,
+      universalForeignKey: 'workflowUniversalIdentifier',
+    },
     targetApplication: null,
     workspace: null,
     application: null,
@@ -386,6 +393,18 @@ export const ALL_MANY_TO_ONE_METADATA_RELATIONS = {
       isNullable: false,
       universalForeignKey: 'permissionFlagUniversalIdentifier',
     },
+  },
+  roleApplication: {
+    workspace: null,
+    application: null,
+    role: {
+      metadataName: 'role',
+      foreignKey: 'roleId',
+      inverseOneToManyProperty: 'roleApplications',
+      isNullable: false,
+      universalForeignKey: 'roleUniversalIdentifier',
+    },
+    authorizedApplication: null,
   },
   permissionFlag: {
     workspace: null,
@@ -501,6 +520,13 @@ export const ALL_MANY_TO_ONE_METADATA_RELATIONS = {
       inverseOneToManyProperty: null,
       isNullable: true,
       universalForeignKey: 'fieldMetadataUniversalIdentifier',
+    },
+    targetObjectMetadata: {
+      metadataName: 'objectMetadata',
+      foreignKey: 'targetObjectMetadataId',
+      inverseOneToManyProperty: null,
+      isNullable: true,
+      universalForeignKey: 'targetObjectMetadataUniversalIdentifier',
     },
     application: null,
   },
@@ -752,6 +778,31 @@ export const ALL_MANY_TO_ONE_METADATA_RELATIONS = {
   eventMetadata: {
     workspace: null,
     application: null,
+  },
+  trigger: {
+    workspace: null,
+    application: null,
+    logicFunction: {
+      metadataName: 'logicFunction',
+      foreignKey: 'logicFunctionId',
+      inverseOneToManyProperty: null,
+      isNullable: true,
+      universalForeignKey: 'logicFunctionUniversalIdentifier',
+    },
+    agent: {
+      metadataName: 'agent',
+      foreignKey: 'agentId',
+      inverseOneToManyProperty: null,
+      isNullable: true,
+      universalForeignKey: 'agentUniversalIdentifier',
+    },
+    workflow: {
+      metadataName: 'workflow',
+      foreignKey: 'workflowId',
+      inverseOneToManyProperty: null,
+      isNullable: true,
+      universalForeignKey: 'workflowUniversalIdentifier',
+    },
   },
   timelineActivityType: {
     workspace: null,
