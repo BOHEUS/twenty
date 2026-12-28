@@ -324,7 +324,7 @@ describe('MCP tool catalog (integration)', () => {
       const roleToolNames = catalog[ToolCategory.ROLE].map((tool) => tool.name);
 
       expect(roleToolNames).toEqual(
-        expect.arrayContaining(['list_roles', 'create_role', 'update_role']),
+        expect.arrayContaining(['list_roles', 'save_role']),
       );
     });
 
@@ -337,7 +337,7 @@ describe('MCP tool catalog (integration)', () => {
         .flat()
         .map((tool) => tool.name);
 
-      expect(allToolNames).not.toEqual(expect.arrayContaining(['create_role']));
+      expect(allToolNames).not.toEqual(expect.arrayContaining(['save_role']));
 
       // Proves the empty ROLE category is gating rather than a broken catalog
       expect(catalog[ToolCategory.DATABASE_CRUD]?.length).toBeGreaterThan(0);
@@ -364,7 +364,7 @@ describe('MCP tool catalog (integration)', () => {
           'list_fields',
           'get_workspace_schema',
           'list_workflows',
-          'create_complete_workflow',
+          'save_workflow',
           'create_complete_dashboard',
           'list_views',
           'list_webhooks',
@@ -400,12 +400,12 @@ describe('MCP tool catalog (integration)', () => {
         create_objects: false,
         update_objects: true,
         delete_object: true,
-        create_complete_workflow: false,
+        save_workflow: true,
         delete_workflow: true,
-        create_draft_from_workflow_version: true,
+        update_workflow_run: true,
         save_campaign: true,
         send_email: true,
-        send_campaign_test: true,
+        send_campaign: true,
         list_views: false,
       });
     });
@@ -444,7 +444,8 @@ describe('MCP tool catalog (integration)', () => {
         search_records: true,
         create_objects: false,
         update_objects: false,
-        run_workflow_version: false,
+        get_workflow: true,
+        run_workflow: false,
       });
     });
 
@@ -458,8 +459,8 @@ describe('MCP tool catalog (integration)', () => {
       expect(
         Object.fromEntries(tools.map((tool) => [tool.name, tool.title])),
       ).toMatchObject({
-        find_records: 'Find Records',
-        list_objects: 'List Objects',
+        find_records: 'Find records',
+        list_objects: 'List objects',
         search_help_center: 'Search Help Center',
       });
     });

@@ -3,7 +3,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { msg } from '@lingui/core/macro';
 import { generateId } from 'ai';
 import { PermissionFlagType } from 'twenty-shared/constants';
-import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
+import {
+  assertIsDefinedOrThrow,
+  isDefined,
+  isNonEmptyArray,
+} from 'twenty-shared/utils';
 
 import { ToolCallAnswerRecorderService } from 'src/engine/metadata-modules/ai/ai-tool-call-answer/services/tool-call-answer-recorder.service';
 import { isUserAuthContext } from 'src/engine/core-modules/auth/guards/is-user-auth-context.guard';
@@ -16,21 +20,19 @@ import { type WorkspaceEntity } from 'src/engine/core-modules/workspace/workspac
 import { isAwaitingPausingToolOutput } from 'src/engine/metadata-modules/ai/ai-history/utils/is-awaiting-pausing-tool-output.util';
 import { parsePausingToolCall } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/utils/parse-pausing-tool-call.util';
 import { readProposedToolCallAnswer } from 'src/engine/metadata-modules/ai/ai-agent-execution/pausing-tools/utils/read-proposed-tool-call-answer.util';
-import { AgentChatActorService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-actor.service';
-import { AgentChatEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-event-publisher.service';
-import { AgentChatStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-stream-recovery.service';
-import { AgentChatStreamingService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-streaming.service';
-import { AgentChatThreadLifecycleService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread-lifecycle.service';
-import { AgentChatThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-thread.service';
+import { InboxMemberConversationCallerService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-member-conversation-caller.service';
+import { InboxActorService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-actor.service';
+import { InboxEventPublisherService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-event-publisher.service';
+import { InboxStreamRecoveryService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-stream-recovery.service';
+import { InboxThreadLifecycleService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-lifecycle.service';
+import { InboxThreadService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread.service';
 import { InboxThreadLastMessageTextService } from 'src/engine/metadata-modules/ai/ai-chat/services/inbox-thread-last-message-text.service';
-import { AgentChatTurnPreflightService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat-turn-preflight.service';
-import { AgentChatService } from 'src/engine/metadata-modules/ai/ai-chat/services/agent-chat.service';
 import { formatErrorWithCause } from 'src/utils/format-error-with-cause.util';
 import { mapErrorToStreamError } from 'src/engine/metadata-modules/ai/ai-history/utils/map-error-to-stream-error.util';
 import { AgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/agent-history-repository';
 import { AgentConversationReaderService } from 'src/engine/metadata-modules/ai/ai-history/services/agent-conversation-reader.service';
 import { InjectAgentHistoryRepository } from 'src/engine/metadata-modules/ai/ai-history/repositories/inject-agent-history-repository.decorator';
-import { type AgentChatThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/agent-chat-thread.workspace-entity';
+import { type InboxThreadWorkspaceEntity } from 'src/engine/metadata-modules/ai/ai-history/standard-objects/inbox-thread.workspace-entity';
 import {
   AiException,
   AiExceptionCode,
@@ -46,15 +48,9 @@ type AnswerToolCallArgs = {
   threadId: string;
   toolCallId: string;
   response: Record<string, unknown>;
-  modelId?: string;
   userWorkspaceId: string;
   workspaceMemberId: string;
   workspace: WorkspaceEntity;
-};
-
-type AnswerToolCallOutcome = {
-  streamId: string | null;
-  turnId: string | null;
 };
 
 // an answer takes the stream claim only while the conversation still waits, so each call is answered once
@@ -63,36 +59,34 @@ export class ToolCallAnswerService {
   private readonly logger = new Logger(ToolCallAnswerService.name);
 
   constructor(
-    @InjectAgentHistoryRepository('agentChatThread')
-    private readonly threadRepository: AgentHistoryRepository<AgentChatThreadWorkspaceEntity>,
-    private readonly agentChatService: AgentChatService,
+    @InjectAgentHistoryRepository('inboxThread')
+    private readonly threadRepository: AgentHistoryRepository<InboxThreadWorkspaceEntity>,
     private readonly toolCallAnswerRecorderService: ToolCallAnswerRecorderService,
-    private readonly agentChatStreamingService: AgentChatStreamingService,
-    private readonly streamRecoveryService: AgentChatStreamRecoveryService,
-    private readonly threadService: AgentChatThreadService,
-    private readonly actorService: AgentChatActorService,
-    private readonly eventPublisherService: AgentChatEventPublisherService,
+    private readonly streamRecoveryService: InboxStreamRecoveryService,
+    private readonly threadService: InboxThreadService,
+    private readonly actorService: InboxActorService,
+    private readonly memberConversationCallerService: InboxMemberConversationCallerService,
+    private readonly eventPublisherService: InboxEventPublisherService,
     private readonly pendingWakeUpService: PendingWakeUpService,
     private readonly pendingWakeUpOwnerHandlerRegistry: PendingWakeUpOwnerHandlerRegistryService,
     private readonly pendingWakeUpResolverService: PendingWakeUpResolverService,
     private readonly settingPermissionsService: SettingPermissionsService,
-    private readonly turnPreflightService: AgentChatTurnPreflightService,
     private readonly conversationReaderService: AgentConversationReaderService,
-    private readonly threadLifecycleService: AgentChatThreadLifecycleService,
+    private readonly threadLifecycleService: InboxThreadLifecycleService,
     private readonly toolCallCompletionService: ToolCallCompletionService,
     private readonly inboxThreadLastMessageTextService: InboxThreadLastMessageTextService,
   ) {}
 
   // a run holds its conversation's stream until it has suspended, so an answer that comes sooner is
   // turned away as busy rather than starting a chat turn
-  async answer(args: AnswerToolCallArgs): Promise<AnswerToolCallOutcome> {
+  async answer(args: AnswerToolCallArgs): Promise<void> {
     const { threadId, toolCallId, userWorkspaceId, workspace } = args;
     const workspaceId = workspace.id;
 
     const [thread, toolPart] = await Promise.all([
       this.threadRepository.findOne(workspaceId, {
         where: { id: threadId },
-        select: ['id', 'activeStreamId', 'pendingQuestionMessageId'],
+        select: ['id', 'title', 'activeStreamId', 'pendingQuestionMessageId'],
       }),
       this.conversationReaderService.findToolPart({
         threadId,
@@ -113,8 +107,6 @@ export class ToolCallAnswerService {
       );
     }
 
-    // a suspended run, or a caller such as a workflow step, that waits on the call takes the answer
-    // instead of a chat turn. A call no longer pending starts nothing and is refused below
     const wakeUp = await this.pendingWakeUpService.findAnswerWakeUp({
       workspaceId,
       threadId,
@@ -124,10 +116,9 @@ export class ToolCallAnswerService {
       thread.pendingQuestionMessageId === toolPart.messageId &&
       isAwaitingPausingToolOutput(toolPart.toolOutput);
 
-    await this.assertCanAnswerInChat({
+    const turnApplicationId = await this.assertCanAnswerInChat({
       ...args,
       messageId: toolPart.messageId,
-      isStartingChatTurn: !isDefined(wakeUp) && isToolCallPending,
     });
 
     if (!isToolCallPending) {
@@ -142,6 +133,18 @@ export class ToolCallAnswerService {
         AiExceptionCode.INVALID_TOOL_CALL_OUTPUT,
       );
     }
+
+    const requestAuthContext = workspaceAuthContextStorage.getStore();
+    const toolCallAnswer = buildToolCallAnswer({
+      output: validation.output,
+      workspaceMemberId: args.workspaceMemberId,
+      workspaceId,
+      requestAuthContext:
+        isDefined(requestAuthContext) && isUserAuthContext(requestAuthContext)
+          ? requestAuthContext
+          : undefined,
+      turnApplicationId,
+    });
 
     await this.streamRecoveryService.reapDeadStream({
       thread,
@@ -217,16 +220,6 @@ export class ToolCallAnswerService {
 
       isLastAnswer = awaitingToolParts.length === 1;
 
-      const requestAuthContext = workspaceAuthContextStorage.getStore();
-      const toolCallAnswer = buildToolCallAnswer({
-        output: validation.output,
-        workspaceMemberId: args.workspaceMemberId,
-        workspaceId,
-        requestAuthContext:
-          isDefined(requestAuthContext) && isUserAuthContext(requestAuthContext)
-            ? requestAuthContext
-            : undefined,
-      });
       const queuedCompletion = pausingToolCall.queue?.toQueuedCompletion(
         validation.output,
       );
@@ -353,52 +346,43 @@ export class ToolCallAnswerService {
         );
       }
 
-      // a suspended run continues in its own job and takes the queue itself; a chat waits for its last answer
-      if (isDefined(wakeUp) || !isLastAnswer) {
-        await this.streamRecoveryService.release({
-          threadId,
-          workspaceId,
-          streamId,
-          shouldFlush: false,
-        });
-
-        if (isLastAnswer && isDefined(wakeUp)) {
-          const proposedAnswer = readProposedToolCallAnswer(toolResult);
-
-          // a posted call is answered with the decision on what it proposed
-          await this.pendingWakeUpResolverService.resolve({
-            workspaceId,
-            wakeUpId: wakeUp.id,
-            answer: {
-              result: isDefined(proposedAnswer)
-                ? { threadId, ...proposedAnswer }
-                : toolResult,
-            },
-          });
-        }
-
-        return { streamId: null, turnId: null };
-      }
-
-      const turnId = await this.agentChatService.addAnswerTurn({
+      // the run that waits continues in its own job and takes the queue itself
+      await this.streamRecoveryService.release({
         threadId,
         workspaceId,
-        workspaceMemberId: args.workspaceMemberId,
-      });
-
-      await this.agentChatStreamingService.enqueueStreamJob({
-        threadId,
-        workspaceId,
-        userWorkspaceId,
-        workspaceMemberId: args.workspaceMemberId,
-        turnId,
         streamId,
-        modelId: args.modelId,
-        // the answer resumes the turn rather than opens the thread, so it never titles it
-        lastUserMessageText: '',
+        shouldFlush: false,
       });
 
-      return { streamId, turnId };
+      if (isLastAnswer) {
+        const waitingWakeUp =
+          wakeUp ??
+          (await this.holdAnsweredQuestion({
+            workspaceId,
+            thread,
+            toolCallId,
+            sender: {
+              userWorkspaceId,
+              applicationId: toolCallAnswer.applicationId,
+            },
+          }));
+        const proposedAnswer = readProposedToolCallAnswer(toolResult);
+
+        // a posted call is answered with the decision on what it proposed
+        await this.pendingWakeUpResolverService.resolve({
+          workspaceId,
+          wakeUpId: waitingWakeUp.id,
+          answer: {
+            result: isDefined(proposedAnswer)
+              ? { threadId, ...proposedAnswer }
+              : toolResult,
+            answeredBy: {
+              userWorkspaceId,
+              applicationId: toolCallAnswer.applicationId,
+            },
+          },
+        });
+      }
     } catch (error) {
       await this.failAfterAnswer({
         threadId,
@@ -410,6 +394,34 @@ export class ToolCallAnswerService {
 
       throw error;
     }
+  }
+
+  private async holdAnsweredQuestion({
+    workspaceId,
+    thread,
+    toolCallId,
+    sender,
+  }: {
+    workspaceId: string;
+    thread: Pick<InboxThreadWorkspaceEntity, 'id' | 'title'>;
+    toolCallId: string;
+    sender: { userWorkspaceId: string; applicationId: string | null };
+  }): Promise<PendingWakeUpEntity> {
+    await this.memberConversationCallerService.holdAnsweredQuestion({
+      workspaceId,
+      thread,
+      sender,
+    });
+
+    const wakeUp = await this.pendingWakeUpService.findAnswerWakeUp({
+      workspaceId,
+      threadId: thread.id,
+      toolCallId,
+    });
+
+    assertIsDefinedOrThrow(wakeUp);
+
+    return wakeUp;
   }
 
   private async failAfterAnswer({
@@ -452,43 +464,29 @@ export class ToolCallAnswerService {
     });
   }
 
-  // an answer a caller such as a workflow step waits on starts no chat turn, so it skips the
-  // model and billing checks but still needs a thread the member can write to
   private async assertCanAnswerInChat({
     threadId,
     messageId,
-    modelId,
     userWorkspaceId,
     workspaceMemberId,
     workspace,
-    isStartingChatTurn,
-  }: AnswerToolCallArgs & {
-    messageId: string;
-    isStartingChatTurn: boolean;
-  }): Promise<void> {
+  }: Pick<
+    AnswerToolCallArgs,
+    'threadId' | 'userWorkspaceId' | 'workspaceMemberId' | 'workspace'
+  > & { messageId: string }): Promise<string | null> {
     await this.assertHasSettingPermission({
       setting: PermissionFlagType.AI,
       userWorkspaceId,
       workspaceId: workspace.id,
     });
 
-    if (isStartingChatTurn) {
-      await this.turnPreflightService.assertCanStartChatTurn({
-        threadId,
-        modelId,
-        userWorkspaceId,
-        workspaceMemberId,
-        workspace,
-      });
-    } else {
-      await this.threadService.getWritableThread({
-        threadId,
-        workspaceMemberId,
-        workspaceId: workspace.id,
-      });
-    }
+    await this.threadService.getWritableThread({
+      threadId,
+      workspaceMemberId,
+      workspaceId: workspace.id,
+    });
 
-    await this.actorService.authorizeToolCallResolution({
+    return this.actorService.authorizeToolCallResolution({
       workspaceId: workspace.id,
       threadId,
       messageId,

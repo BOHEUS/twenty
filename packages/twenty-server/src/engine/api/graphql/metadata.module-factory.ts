@@ -24,6 +24,7 @@ import { type DataloaderService } from 'src/engine/dataloaders/dataloader.servic
 import { renderApolloPlayground } from 'src/engine/utils/render-apollo-playground.util';
 import { type WorkspaceCacheService } from 'src/engine/workspace-cache/services/workspace-cache.service';
 import { ModulesModule } from 'src/modules/modules.module';
+import { WORKSPACE_CACHE_TTL_MS } from 'src/engine/workspace-cache/constants/workspace-cache-ttl-ms.constant';
 
 export const metadataModuleFactory = async (
   twentyConfigService: TwentyConfigService,
@@ -56,13 +57,21 @@ export const metadataModuleFactory = async (
         twentyConfigService,
       }),
       useCachedMetadata({
-        cacheGetter: cacheStorageService.get.bind(cacheStorageService),
-        cacheSetter: cacheStorageService.set.bind(cacheStorageService),
+        cacheGetter: async (key: string) => {
+          await cacheStorageService.expire(key, WORKSPACE_CACHE_TTL_MS);
+
+          return cacheStorageService.get(key);
+        },
+        cacheSetter: (key: string, value: unknown) =>
+          cacheStorageService.set(key, value, WORKSPACE_CACHE_TTL_MS),
         operationsToCache: METADATA_GRAPHQL_OPERATIONS_TO_CACHE,
         dependencyHashGetter:
           workspaceCacheService.getOrRecomputeCombinedHash.bind(
             workspaceCacheService,
           ),
+        onCacheMiss: workspaceCacheService.markWorkspaceLocalCacheStale.bind(
+          workspaceCacheService,
+        ),
       }),
       useDisableIntrospectionAndSuggestionsForUnauthenticatedUsers(
         twentyConfigService.get('NODE_ENV') === NodeEnvironment.PRODUCTION,

@@ -11,11 +11,12 @@ import { getAiChatSenderLabel } from '@/ai-chat/utils/getAiChatSenderLabel';
 import { getAbsoluteImageUrl } from '~/utils/image/getAbsoluteImageUrl';
 import { AiChatQueuedMessageList } from '@/ai-chat/composer/components/AiChatQueuedMessageList';
 import { useDeleteAiChatQueuedMessage } from '@/ai-chat/composer/hooks/useDeleteAiChatQueuedMessage';
+import { useSendAiChatQueuedMessagesNow } from '@/ai-chat/composer/hooks/useSendAiChatQueuedMessagesNow';
 import { useIsCurrentAiChatThreadReadOnly } from '@/ai-chat/threads/hooks/useIsCurrentAiChatThreadReadOnly';
 import { aiChatThreadFetchedMessagesFamilyState } from '@/ai-chat/states/server/aiChatThreadFetchedMessagesFamilyState';
 import { useAtomFamilyStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomFamilyStateValue';
 import { useAtomStateValue } from '@/ui/utilities/state/jotai/hooks/useAtomStateValue';
-import { getAgentChatPreviewPlainText } from 'twenty-shared/ai';
+import { getInboxPreviewPlainText } from 'twenty-shared/ai';
 import { isDefined, isNonEmptyArray } from 'twenty-shared/utils';
 
 export const AiChatQueuedMessages = () => {
@@ -35,6 +36,9 @@ export const AiChatQueuedMessages = () => {
   );
   const aiChatQueuedMessages = aiChatThreadFetchedMessages.queuedMessages;
   const { deleteQueuedMessage } = useDeleteAiChatQueuedMessage({
+    threadId,
+  });
+  const { sendQueuedMessagesNow } = useSendAiChatQueuedMessagesNow({
     threadId,
   });
 
@@ -60,7 +64,7 @@ export const AiChatQueuedMessages = () => {
     });
     const queuedMessage = {
       id: message.id,
-      text: getAgentChatPreviewPlainText({
+      text: getInboxPreviewPlainText({
         markdown: getAiChatMessageText(message),
         assistantDisplayName,
       }),
@@ -97,6 +101,7 @@ export const AiChatQueuedMessages = () => {
     <AiChatQueuedMessageList
       messages={messages}
       onRemove={isReadOnly ? undefined : deleteQueuedMessage}
+      onSendNow={isReadOnly ? undefined : sendQueuedMessagesNow}
     />
   );
 };

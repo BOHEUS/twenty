@@ -114,6 +114,8 @@ export default defineAgent({
 
 An `EVENT` trigger takes the same settings as a [logic function's `eventTriggerSettings`](/developers/extend/apps/logic/logic-functions#database-event-trigger-payload), except that it needs one object and one action. With `on: 'appEvent'` and an `eventUniversalIdentifier`, it runs on one of your app's [events](/developers/extend/apps/logic/events#triggering-an-agent) instead, with no object or action, and its run receives the event occurrence rather than a record. The earlier `DATABASE_EVENT` trigger with an `eventName` is still accepted. `instructions` (optional) are added to the agent's prompt for the runs the trigger starts.
 
+`conversation` (optional) sets which conversation a run writes to. With `{ scope: 'RUN' }`, the default, each firing starts a new conversation. With `{ scope: 'TRIGGER' }`, every run the trigger starts continues the same conversation, so the agent sees what it did on earlier firings. A firing that finds that conversation paused on a wait starts a conversation of its own.
+
 By default an agent returns free-form text. To get structured output, set `responseFormat` to `{ type: 'json' }` and provide a `schema`:
 
 ```ts src/agents/structured-agent.ts
@@ -171,8 +173,8 @@ export default defineMcpServer({
 Key points:
 - `name` is snake_case (lowercase letters, digits and underscores, starting with a letter, at most 32 characters) and unique in the workspace. It prefixes the server's tool names.
 - `url` must be an HTTP or HTTPS URL.
-- `connectionProviderUniversalIdentifier` (optional) references a [connection provider](/developers/extend/apps/logic/connections) declared by the same app. Calls send that connection's access token as a Bearer token. Omit it for a public server. A server that publishes its own OAuth settings takes an `oauth-discovery` provider whose `resourceUrl` is the server URL (Twenty 2.59.0 or later).
-- The URL cannot change in a later version while the same connection provider stays linked. Changing the URL means linking a different provider at the same time, so tokens are never sent to another host.
+- `connectionProviderUniversalIdentifier` (optional) references a [connection provider](/developers/extend/apps/logic/connections) declared by the same app. Calls send that connection's access token as a Bearer token. Omit it for a public server. A server that publishes its own OAuth settings takes an `oauth-discovery` provider whose `resourceUrl` is the server URL (Twenty 2.59.0 or later). The `url` must be the provider's `resourceUrl` or a path under it on the same origin; otherwise, syncing a version that adds the server or links it to that provider fails.
+- The URL cannot change in a later version while the same connection provider stays linked. Changing the URL means linking a different provider at the same time, so tokens are never sent to another host. To move to a URL outside an `oauth-discovery` provider's `resourceUrl`, declare a new provider with a new `universalIdentifier`; members connect again.
 - Workspaces can deactivate the server; a later app version keeps that choice.
 - Requires `"engines": { "twenty": ">=2.53.0" }`.
 
@@ -380,7 +382,7 @@ can start following it before the first run reaches it.
 
 ```ts src/logic-functions/follow-conversation.ts
 import {
-  isAgentChatTurnEndEvent,
+  isAgentTurnEndEvent,
   listConversationMessages,
   streamConversation,
 } from 'twenty-sdk/logic-function';
@@ -415,13 +417,14 @@ for await (const event of streamConversation({
   }
 
   // the reply's save, or why it stopped, such as credits-exhausted
-  if (isAgentChatTurnEndEvent(event)) {
+  if (isAgentTurnEndEvent(event)) {
     abortController.abort();
   }
 }
 ```
 
-- Events are the chat's own: `stream-chunk` carries an AI SDK
+- `streamConversation()` yields events of type `AgentStreamEvent`.
+  A `stream-chunk` event carries an AI SDK
   `UIMessageChunk` and a `seq`, and notifications such as `message-persisted`
   (a message was saved: a member's, or the reply, which carries its run's
   `turnId`), `credits-exhausted` (the reply stopped when the workspace ran
@@ -493,8 +496,10 @@ your application when nobody did. It never exceeds your application's role, and
 an application without a default role cannot call it.
 
 Without `scope`, the call reads and writes no records. To let it use the
-database, pass a `scope`. It uses its own properties (`canReadAllObjectRecords`,
-`objectPermissions`, `fieldPermissions`), not a role's `recordsPermissions` block:
+database, pass a `scope`. It declares record access in `recordsPermissions`, the
+same block a role uses.
+`canAccessAllApplications` and `applicationPermissions` (per app, by
+`applicationUniversalIdentifier`) pick the apps whose tools it may use:
 
 ```ts
 const { object } = await ai.generate({
@@ -508,9 +513,11 @@ const { object } = await ai.generate({
     },
   },
   scope: {
-    objectPermissions: [
-      { objectUniversalIdentifier: OPPORTUNITY_UID, canReadObjectRecords: true },
-    ],
+    recordsPermissions: {
+      objects: [
+        { objectUniversalIdentifier: OPPORTUNITY_UID, canReadAllRecords: true },
+      ],
+    },
   },
 });
 ```

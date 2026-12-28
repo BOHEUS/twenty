@@ -25,7 +25,7 @@ const getCategoryLabel = (category: ToolCategory): string => {
     case ToolCategory.NAVIGATION_MENU_ITEM:
       return 'Navigation Menu Item Tools (sidebar entries, folders, and user favorites)';
     case ToolCategory.INBOX_CHANNEL:
-      return 'Inbox Channel Tools (channels of the AI chat inbox and the roles they are open to)';
+      return 'Inbox Tools (channels of the AI chat inbox and the roles they are open to; title and avatar of an inbox thread)';
     case ToolCategory.WEBHOOK:
       return 'Webhook Tools (outgoing webhooks)';
     case ToolCategory.ROLE:
@@ -40,6 +40,8 @@ const getCategoryLabel = (category: ToolCategory): string => {
       return 'MCP Server Settings Tools (connect, sync and remove external MCP servers)';
     case ToolCategory.WORKSPACE_MEMBER:
       return 'Workspace Member Tools (invite, list invitations, remove members)';
+    case ToolCategory.APPLICATION:
+      return 'Application Tools (browse the reviewed marketplace; install, configure and uninstall apps and MCP servers)';
     default:
       return assertUnreachable(category);
   }

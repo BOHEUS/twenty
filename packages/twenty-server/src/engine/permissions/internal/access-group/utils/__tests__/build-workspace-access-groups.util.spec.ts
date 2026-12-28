@@ -61,6 +61,7 @@ const rolesPermissions: Record<string, RoleRecordsPermissions> = {
         predicates: [
           {
             id: 'stale',
+            universalIdentifier: 'stale',
             fieldMetadataId: 'field-id',
             objectMetadataId: OBJECT_ID,
             operand: RowLevelPermissionPredicateOperand.IS,
@@ -75,6 +76,7 @@ const rolesPermissions: Record<string, RoleRecordsPermissions> = {
         predicateGroups: [
           {
             id: 'rule',
+            universalIdentifier: 'rule',
             logicalOperator:
               RowLevelPermissionPredicateGroupLogicalOperator.AND,
             objectMetadataId: OBJECT_ID,
@@ -124,11 +126,11 @@ const workspaceMember: FlatWorkspaceMember = {
   accountOwnerForCalendarChannelEventAssociations: [],
   accountOwnerForMessageChannelMessageAssociations: [],
   timelineActivities: [],
-  agentMessages: [],
-  agentChatThreads: [],
-  agentChatThreadParticipants: [],
-  agentMessageReactions: [],
-  assignedAgentChatThreads: [],
+  inboxMessages: [],
+  inboxThreads: [],
+  inboxThreadParticipants: [],
+  inboxMessageReactions: [],
+  assignedInboxThreads: [],
   ownedOpportunities: [],
 };
 
@@ -138,7 +140,9 @@ describe('buildWorkspaceAccessGroups', () => {
       rolesPermissions,
       flatObjectMetadataMaps,
       flatFieldMetadataMaps: createEmptyFlatEntityMaps(),
-      userWorkspaceRoleMap: { 'user-workspace': [BROKEN_ROLE_ID] },
+      roleIdsByTarget: {
+        userWorkspaceId: { 'user-workspace': [BROKEN_ROLE_ID] },
+      },
       flatWorkspaceMemberMaps: {
         idByUserWorkspaceId: { 'user-workspace': workspaceMember.id },
         byId: { [workspaceMember.id]: workspaceMember },
