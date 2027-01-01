@@ -1,4 +1,5 @@
-import { isNonEmptyString } from '@sniptt/guards';
+import { isNonEmptyArray, isNonEmptyString } from '@sniptt/guards';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { matchSelectValue } from 'src/logic-functions/data/match-select-value.util';
 import { sanitizeDomain } from 'src/logic-functions/utils/sanitize-domain.util';
@@ -8,11 +9,12 @@ import {
 } from 'src/logic-functions/types/fullenrich.types';
 import {
   COMPANY_TYPES,
-  HEADCOUNT_RANGES,
+  type ExistingTwentyCompany,
+  HEADCOUNT_RANGE_BY_FULLENRICH_VALUE,
+  type HeadcountRange,
   type TwentyAddress,
   type TwentyCompanyUpdate,
 } from 'src/logic-functions/types/twenty.types';
-import { isDefined } from 'src/logic-functions/utils/is-defined';
 
 // headquarters can come back as an empty object, which must not blank out an
 // address the record already holds
@@ -48,10 +50,29 @@ const buildAddress = (
   };
 };
 
+const HEADCOUNT_RANGES = new Map<string, HeadcountRange>(
+  Object.entries(HEADCOUNT_RANGE_BY_FULLENRICH_VALUE),
+);
+
+// Filled only when every part is empty: completing a partial address could mix
+// two different locations
+const isEmptyAddress = (address: TwentyAddress | null | undefined): boolean =>
+  ![
+    address?.addressStreet1,
+    address?.addressStreet2,
+    address?.addressCity,
+    address?.addressState,
+    address?.addressPostcode,
+    address?.addressCountry,
+  ].some(isNonEmptyString);
+
+// Standard fields belong to the user, so they are only filled when empty
 export const buildTwentyCompany = ({
+  existingCompany,
   company,
   enrichedAt,
 }: {
+  existingCompany: ExistingTwentyCompany;
   company: FullEnrichCompany;
   enrichedAt: string;
 }): TwentyCompanyUpdate => {
@@ -62,35 +83,40 @@ export const buildTwentyCompany = ({
     : sanitizeDomain(company.website);
   const address = buildAddress(company.locations?.headquarters);
   const companyType = matchSelectValue(company.company_type, COMPANY_TYPES);
-  const headcountRange = matchSelectValue(
-    company.headcount_range,
-    HEADCOUNT_RANGES,
+  const headcountRange = HEADCOUNT_RANGES.get(
+    company.headcount_range?.trim() ?? '',
   );
 
   return {
     fullEnrichEnrichedAt: enrichedAt,
-    ...(isNonEmptyString(company.name) && { name: company.name }),
+    ...(!isNonEmptyString(existingCompany.name) &&
+      isNonEmptyString(company.name) && { name: company.name }),
     ...(isNonEmptyString(company.id) && {
       fullEnrichCompanyId: company.id,
     }),
-    ...(isNonEmptyString(domainName) && {
-      domainName: { primaryLinkLabel: '', primaryLinkUrl: domainName },
-    }),
-    ...(isNonEmptyString(professionalNetwork?.url) && {
-      linkedinLink: {
-        primaryLinkLabel: professionalNetwork?.handle ?? '',
-        primaryLinkUrl: professionalNetwork.url,
-      },
-    }),
-    ...(isDefined(address) && { address }),
+    ...(!isNonEmptyString(existingCompany.domainName?.primaryLinkUrl) &&
+      isNonEmptyString(domainName) && {
+        domainName: { primaryLinkLabel: '', primaryLinkUrl: domainName },
+      }),
+    ...(!isNonEmptyString(existingCompany.linkedinLink?.primaryLinkUrl) &&
+      isNonEmptyString(professionalNetwork?.url) && {
+        linkedinLink: {
+          primaryLinkLabel: professionalNetwork?.handle ?? '',
+          primaryLinkUrl: professionalNetwork.url,
+        },
+      }),
+    ...(isEmptyAddress(existingCompany.address) &&
+      isDefined(address) && { address }),
     ...(isNonEmptyString(company.description) && {
       fullEnrichDescription: company.description,
     }),
     // year_founded and headcount are 0 when FullEnrich does not know them
-    ...(!!company.year_founded && {
-      fullEnrichYearFounded: company.year_founded,
-    }),
-    ...(!!company.headcount && { fullEnrichHeadcount: company.headcount }),
+    ...(isDefined(company.year_founded) &&
+      company.year_founded > 0 && {
+        fullEnrichYearFounded: company.year_founded,
+      }),
+    ...(isDefined(company.headcount) &&
+      company.headcount > 0 && { fullEnrichHeadcount: company.headcount }),
     ...(isDefined(headcountRange) && {
       fullEnrichHeadcountRange: headcountRange,
     }),
@@ -101,7 +127,7 @@ export const buildTwentyCompany = ({
     ...(isNonEmptyString(company.revenue?.range) && {
       fullEnrichRevenueRange: company.revenue.range,
     }),
-    ...(!!company.specialties?.length && {
+    ...(isNonEmptyArray(company.specialties) && {
       fullEnrichSpecialties: company.specialties,
     }),
     ...(isNonEmptyString(company.logo_url) && {
@@ -110,11 +136,12 @@ export const buildTwentyCompany = ({
         primaryLinkUrl: company.logo_url,
       },
     }),
-    ...(!!company.locations?.offices?.length && {
+    ...(isNonEmptyArray(company.locations?.offices) && {
       fullEnrichOfficeLocations: company.locations.offices,
     }),
-    ...(!!professionalNetwork?.connection_count && {
-      fullEnrichLinkedinFollowerCount: professionalNetwork.connection_count,
-    }),
+    ...(isDefined(professionalNetwork?.connection_count) &&
+      professionalNetwork.connection_count > 0 && {
+        fullEnrichLinkedinFollowerCount: professionalNetwork.connection_count,
+      }),
   };
 };

@@ -40,7 +40,7 @@ export const sendRequestToFullEnrich = async ({
   }
 
   try {
-    const parsed = JSON.parse(responseBody) as { enrichment_id?: string };
+    const parsed: { enrichment_id?: string } = JSON.parse(responseBody);
 
     return { success: true, enrichmentId: parsed.enrichment_id };
   } catch {

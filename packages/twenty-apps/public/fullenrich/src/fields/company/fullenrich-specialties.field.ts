@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichSpecialties',
   type: FieldType.ARRAY,
   label: 'Specialties',
-  description:
-    'Specialties listed on the company profile.',
+  description: 'Specialties listed on the company profile.',
   icon: 'IconTag',
   isNullable: true,
   isUIEditable: false,

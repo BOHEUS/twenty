@@ -9,6 +9,9 @@ export const matchSelectValue = <TValue extends string>(
   if (exactMatch) {
     return exactMatch;
   }
-  const normalizedValue = value.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  const normalizedValue = value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_');
   return allowedValues.find((allowed) => allowed === normalizedValue);
 };

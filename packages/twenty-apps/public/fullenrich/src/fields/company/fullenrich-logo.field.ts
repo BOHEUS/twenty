@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichLogo',
   type: FieldType.LINKS,
   label: 'Logo',
-  description:
-    'Company logo hosted by FullEnrich.',
+  description: 'Company logo hosted by FullEnrich.',
   icon: 'IconPhoto',
   isNullable: true,
   isUIEditable: false,

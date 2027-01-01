@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichAbout',
   type: FieldType.TEXT,
   label: 'About',
-  description:
-    'Long-form About section from the profile.',
+  description: 'Long-form About section from the profile.',
   icon: 'IconFileDescription',
   isNullable: true,
   isUIEditable: false,

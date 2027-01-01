@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichDescription',
   type: FieldType.TEXT,
   label: 'Description',
-  description:
-    'Company description from the professional network profile.',
+  description: 'Company description from the professional network profile.',
   icon: 'IconFileDescription',
   isNullable: true,
   isUIEditable: false,

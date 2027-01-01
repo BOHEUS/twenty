@@ -1,22 +1,31 @@
-import { isNonEmptyString } from '@sniptt/guards';
+import { isNonEmptyArray, isNonEmptyString } from '@sniptt/guards';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { buildTwentyEmails } from 'src/logic-functions/data/build-twenty-emails.util';
 import { buildTwentyPhones } from 'src/logic-functions/data/build-twenty-phones.util';
 import { matchSelectValue } from 'src/logic-functions/data/match-select-value.util';
+import { mergeEmails } from 'src/logic-functions/data/merge-emails.util';
+import { mergePhones } from 'src/logic-functions/data/merge-phones.util';
 import {
   type FullEnrichContactInfo,
   type FullEnrichProfile,
 } from 'src/logic-functions/types/fullenrich.types';
-import { SENIORITIES, type TwentyPersonUpdate } from 'src/logic-functions/types/twenty.types';
-import { isDefined } from 'src/logic-functions/utils/is-defined';
+import {
+  type ExistingTwentyPerson,
+  SENIORITIES,
+  type TwentyPersonUpdate,
+} from 'src/logic-functions/types/twenty.types';
+import { normalizePartialDate } from 'src/logic-functions/utils/normalize-partial-date.util';
 
-// Every field is written conditionally: the person record already holds data and
-// a missing FullEnrich value must not overwrite it with an empty one
+// Standard fields belong to the user, so they are only filled when empty. App
+// fields are refreshed, but never blanked by a missing FullEnrich value
 export const buildTwentyPerson = ({
+  existingPerson,
   profile,
   contactInfo,
   enrichedAt,
 }: {
+  existingPerson: ExistingTwentyPerson;
   profile?: FullEnrichProfile;
   contactInfo?: FullEnrichContactInfo;
   enrichedAt: string;
@@ -26,12 +35,22 @@ export const buildTwentyPerson = ({
   const location = profile?.location;
   const jobFunction = currentPosition?.job_functions?.[0];
   const seniority = matchSelectValue(currentPosition?.seniority, SENIORITIES);
-  const emails = isDefined(contactInfo)
-    ? buildTwentyEmails(contactInfo)
-    : undefined;
-  const phones = isDefined(contactInfo)
-    ? buildTwentyPhones(contactInfo)
-    : undefined;
+  const currentRoleStartedAt = normalizePartialDate(currentPosition?.start_at);
+  const emails = mergeEmails({
+    existingEmails: existingPerson.emails,
+    foundEmails: isDefined(contactInfo)
+      ? buildTwentyEmails(contactInfo)
+      : undefined,
+  });
+  const phones = mergePhones({
+    existingPhones: existingPerson.phones,
+    foundPhones: isDefined(contactInfo)
+      ? buildTwentyPhones(contactInfo)
+      : undefined,
+  });
+  const hasExistingName =
+    isNonEmptyString(existingPerson.name?.firstName) ||
+    isNonEmptyString(existingPerson.name?.lastName);
   const hasLocation =
     isNonEmptyString(location?.city) ||
     isNonEmptyString(location?.region) ||
@@ -41,7 +60,8 @@ export const buildTwentyPerson = ({
     fullEnrichEnrichedAt: enrichedAt,
     ...(isDefined(emails) && { emails }),
     ...(isDefined(phones) && { phones }),
-    ...(isNonEmptyString(profile?.first_name) &&
+    ...(!hasExistingName &&
+      isNonEmptyString(profile?.first_name) &&
       isNonEmptyString(profile?.last_name) && {
         name: { firstName: profile.first_name, lastName: profile.last_name },
       }),
@@ -54,22 +74,26 @@ export const buildTwentyPerson = ({
     ...(isNonEmptyString(profile?.description) && {
       fullEnrichAbout: profile.description,
     }),
-    ...(!!profile?.skills?.length && { fullEnrichSkills: profile.skills }),
-    ...(!!profile?.languages?.length && {
+    ...(isNonEmptyArray(profile?.skills) && {
+      fullEnrichSkills: profile.skills,
+    }),
+    ...(isNonEmptyArray(profile?.languages) && {
       fullEnrichLanguages: profile.languages,
     }),
-    ...(!!profile?.educations?.length && {
+    ...(isNonEmptyArray(profile?.educations) && {
       fullEnrichEducations: profile.educations,
     }),
-    ...(isNonEmptyString(professionalNetwork?.url) && {
-      linkedinLink: {
-        primaryLinkLabel: professionalNetwork?.handle ?? '',
-        primaryLinkUrl: professionalNetwork.url,
-      },
-    }),
-    ...(!!professionalNetwork?.connection_count && {
-      fullEnrichLinkedinConnectionCount: professionalNetwork.connection_count,
-    }),
+    ...(!isNonEmptyString(existingPerson.linkedinLink?.primaryLinkUrl) &&
+      isNonEmptyString(professionalNetwork?.url) && {
+        linkedinLink: {
+          primaryLinkLabel: professionalNetwork?.handle ?? '',
+          primaryLinkUrl: professionalNetwork.url,
+        },
+      }),
+    ...(isDefined(professionalNetwork?.connection_count) &&
+      professionalNetwork.connection_count > 0 && {
+        fullEnrichLinkedinConnectionCount: professionalNetwork.connection_count,
+      }),
     ...(hasLocation && {
       fullEnrichLocation: {
         // FullEnrich reports a person's location as city, region and country only
@@ -81,11 +105,12 @@ export const buildTwentyPerson = ({
         addressCountry: location?.country ?? '',
       },
     }),
-    ...(isNonEmptyString(currentPosition?.title) && {
-      jobTitle: currentPosition.title,
-    }),
-    ...(isNonEmptyString(currentPosition?.start_at) && {
-      fullEnrichCurrentRoleStartedAt: currentPosition.start_at,
+    ...(!isNonEmptyString(existingPerson.jobTitle) &&
+      isNonEmptyString(currentPosition?.title) && {
+        jobTitle: currentPosition.title,
+      }),
+    ...(isDefined(currentRoleStartedAt) && {
+      fullEnrichCurrentRoleStartedAt: currentRoleStartedAt,
     }),
     ...(isDefined(seniority) && { fullEnrichSeniority: seniority }),
     ...(isNonEmptyString(jobFunction?.function) && {
@@ -94,7 +119,7 @@ export const buildTwentyPerson = ({
     ...(isNonEmptyString(jobFunction?.sub_function) && {
       fullEnrichJobSubFunction: jobFunction.sub_function,
     }),
-    ...(!!profile?.employment?.all?.length && {
+    ...(isNonEmptyArray(profile?.employment?.all) && {
       fullEnrichEmploymentHistory: profile.employment.all,
     }),
   };

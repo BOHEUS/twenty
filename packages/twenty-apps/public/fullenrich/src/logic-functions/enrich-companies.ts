@@ -1,97 +1,61 @@
 import { isNonEmptyString } from '@sniptt/guards';
-import { CoreApiClient } from 'twenty-client-sdk/core';
 import { defineLogicFunction, type RoutePayload } from 'twenty-sdk/define';
+import { isDefined } from 'twenty-sdk/utils';
 
-import { FULLENRICH_COMPANY_LOOKUP_CONCURRENCY } from 'src/constants/fullenrich-api';
-import { ENRICH_COMPANIES_FUNCTION_PATH } from 'src/constants/universal-identifiers';
-import { buildTwentyCompany } from 'src/logic-functions/data/build-twenty-company.util';
+import { FULLENRICH_COMPANY_LOOKUP_LIMITER } from 'src/constants/fullenrich-api';
+import {
+  ENRICH_COMPANIES_FUNCTION_PATH,
+  ENRICH_COMPANY_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
+} from 'src/constants/universal-identifiers';
 import { fetchTwentyCompanies } from 'src/logic-functions/data/fetch-records.util';
-import { updateCompanyInTwenty } from 'src/logic-functions/data/update-records.util';
+import { enqueuePacedJobs } from 'src/logic-functions/shared/enqueue-paced-jobs';
 import { getFullEnrichApiKey } from 'src/logic-functions/shared/get-application-variables';
-import { lookupCompany } from 'src/logic-functions/shared/lookup-company';
-import { chunk } from 'src/logic-functions/utils/chunk.util';
+import { buildCompanyLookupRequest } from 'src/logic-functions/shared/lookup-company';
+import { rejectEnrichment } from 'src/logic-functions/shared/reject-enrichment';
+import { type EnrichCompanyJobPayload } from 'src/logic-functions/types/enrich-company-job.types';
+import { type EnrichmentRequestResult } from 'src/logic-functions/types/enrichment-request-result.types';
 
-export type EnrichCompaniesResult = {
-  enriched: number;
-  notFound: number;
-  skipped: number;
-  errors: string[];
-};
-
-export const enrichCompaniesHandler = async (
+const handler = async (
   params: RoutePayload<{ recordIds?: string[] }>,
-): Promise<EnrichCompaniesResult | { error: string }> => {
+): Promise<EnrichmentRequestResult> => {
   const recordIds = [
     ...new Set(params.body?.recordIds?.filter(isNonEmptyString) ?? []),
   ];
 
   if (recordIds.length === 0) {
-    return { error: 'No record ids were given to enrich.' };
+    return rejectEnrichment('No record ids were given to enrich.');
   }
 
   const apiKeyResult = getFullEnrichApiKey();
   if (!apiKeyResult.success) {
-    return { error: apiKeyResult.error };
+    return rejectEnrichment(apiKeyResult.error);
   }
 
   const companies = await fetchTwentyCompanies(recordIds);
-  const client = new CoreApiClient();
-  const result: EnrichCompaniesResult = {
-    enriched: 0,
-    notFound: 0,
-    skipped: 0,
-    errors: [],
+  const payloads = companies
+    .filter((company) => isDefined(buildCompanyLookupRequest(company)))
+    .map(({ id }): EnrichCompanyJobPayload => ({ companyId: id, attempt: 1 }));
+
+  await enqueuePacedJobs({
+    logicFunctionUniversalIdentifier:
+      ENRICH_COMPANY_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
+    payloads,
+    limiter: FULLENRICH_COMPANY_LOOKUP_LIMITER,
+  });
+
+  return {
+    queuedCount: payloads.length,
+    skippedCount: recordIds.length - payloads.length,
   };
-
-  for (const companiesChunk of chunk({
-    items: companies,
-    size: FULLENRICH_COMPANY_LOOKUP_CONCURRENCY,
-  })) {
-    await Promise.all(
-      companiesChunk.map(async (company) => {
-        const lookup = await lookupCompany({
-          company,
-          apiKey: apiKeyResult.apiKey,
-        });
-
-        if (lookup.status === 'skipped') {
-          result.skipped += 1;
-          return;
-        }
-
-        if (lookup.status === 'not_found') {
-          result.notFound += 1;
-          return;
-        }
-
-        if (lookup.status === 'error') {
-          result.errors.push(`${company.id}: ${lookup.error}`);
-          return;
-        }
-
-        await updateCompanyInTwenty({
-          companyId: company.id,
-          updateData: buildTwentyCompany({
-            company: lookup.company,
-            enrichedAt: new Date().toISOString(),
-          }),
-          client,
-        });
-        result.enriched += 1;
-      }),
-    );
-  }
-
-  return result;
 };
 
 export default defineLogicFunction({
   universalIdentifier: '98364f95-b5ea-4988-bbc2-01f9c96a884f',
   name: 'enrich-companies',
   description:
-    'Looks up the selected companies on FullEnrich by domain or LinkedIn URL and writes the result onto them',
-  timeoutSeconds: 300,
-  handler: enrichCompaniesHandler,
+    'Enqueues a FullEnrich lookup for each selected company that has a domain or a LinkedIn URL',
+  timeoutSeconds: 60,
+  handler,
   httpRouteTriggerSettings: {
     path: ENRICH_COMPANIES_FUNCTION_PATH,
     httpMethod: 'POST',

@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichSeniority',
   type: FieldType.SELECT,
   label: 'Seniority',
-  description:
-    'Seniority of the current role.',
+  description: 'Seniority of the current role.',
   icon: 'IconStairsUp',
   isNullable: true,
   isUIEditable: false,

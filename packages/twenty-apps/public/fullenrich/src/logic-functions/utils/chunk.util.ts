@@ -1,4 +1,7 @@
-export const chunk = <TItem>({ items, size }: {
+export const chunk = <TItem>({
+  items,
+  size,
+}: {
   items: TItem[];
   size: number;
 }): TItem[][] => {

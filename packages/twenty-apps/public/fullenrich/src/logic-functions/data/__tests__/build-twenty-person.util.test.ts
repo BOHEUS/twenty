@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildTwentyPerson } from 'src/logic-functions/data/build-twenty-person.util';
+import { type ExistingTwentyPerson } from 'src/logic-functions/types/twenty.types';
 
 const ENRICHED_AT = '2026-09-22T10:00:00.000Z';
+
+const EMPTY_PERSON: ExistingTwentyPerson = {
+  name: { firstName: '', lastName: '' },
+  emails: { primaryEmail: '', additionalEmails: null },
+  phones: {
+    primaryPhoneNumber: '',
+    primaryPhoneCallingCode: '',
+    primaryPhoneCountryCode: '',
+    additionalPhones: null,
+  },
+  linkedinLink: { primaryLinkLabel: '', primaryLinkUrl: '' },
+  jobTitle: '',
+};
 
 describe('buildTwentyPerson', () => {
   it('should map the documented profile payload', () => {
     const person = buildTwentyPerson({
+      existingPerson: EMPTY_PERSON,
       enrichedAt: ENRICHED_AT,
       profile: {
         id: '746e4816-19c8-54d8-b558-65a5a52cc85c',
@@ -62,8 +77,21 @@ describe('buildTwentyPerson', () => {
     });
   });
 
+  it('should accept a current role start date without a known day', () => {
+    const person = buildTwentyPerson({
+      existingPerson: EMPTY_PERSON,
+      enrichedAt: ENRICHED_AT,
+      profile: {
+        employment: { current: { start_at: '2024-1-0T00:00:00.000Z' } },
+      },
+    });
+
+    expect(person.fullEnrichCurrentRoleStartedAt).toBe('2024-01-01T00:00:00Z');
+  });
+
   it('should not write emails or phones when the enrichment found none', () => {
     const person = buildTwentyPerson({
+      existingPerson: EMPTY_PERSON,
       enrichedAt: ENRICHED_AT,
       contactInfo: { work_emails: [], phones: [] },
     });
@@ -73,8 +101,64 @@ describe('buildTwentyPerson', () => {
   });
 
   it('should only record the enrichment timestamp when nothing came back', () => {
-    expect(buildTwentyPerson({ enrichedAt: ENRICHED_AT })).toEqual({
+    expect(
+      buildTwentyPerson({
+        existingPerson: EMPTY_PERSON,
+        enrichedAt: ENRICHED_AT,
+      }),
+    ).toEqual({
       fullEnrichEnrichedAt: ENRICHED_AT,
+    });
+  });
+
+  it('should keep the standard values the person already holds', () => {
+    const person = buildTwentyPerson({
+      existingPerson: {
+        name: { firstName: 'Johnny', lastName: '' },
+        emails: { primaryEmail: 'john@crm.com', additionalEmails: null },
+        phones: {
+          primaryPhoneNumber: '612345678',
+          primaryPhoneCallingCode: '+33',
+          primaryPhoneCountryCode: 'FR',
+          additionalPhones: null,
+        },
+        linkedinLink: {
+          primaryLinkLabel: '',
+          primaryLinkUrl: 'https://www.linkedin.com/in/johnny',
+        },
+        jobTitle: 'CEO',
+      },
+      enrichedAt: ENRICHED_AT,
+      contactInfo: {
+        most_probable_work_email: {
+          email: 'john.snow@example.com',
+          status: 'DELIVERABLE',
+        },
+        most_probable_phone: { number: '+33 6 76 78 90 65', region: 'FR' },
+      },
+      profile: {
+        first_name: 'John',
+        last_name: 'Snow',
+        headline: 'Head of Sales',
+        social_profiles: {
+          professional_network: { url: 'https://www.linkedin.com/in/john' },
+        },
+        employment: { current: { title: 'Head of Sales' } },
+      },
+    });
+
+    expect(person).toEqual({
+      fullEnrichEnrichedAt: ENRICHED_AT,
+      fullEnrichHeadline: 'Head of Sales',
+      emails: {
+        primaryEmail: 'john@crm.com',
+        additionalEmails: ['john.snow@example.com'],
+      },
+      phones: {
+        additionalPhones: [
+          { number: '6 76 78 90 65', callingCode: '+33', countryCode: 'FR' },
+        ],
+      },
     });
   });
 });

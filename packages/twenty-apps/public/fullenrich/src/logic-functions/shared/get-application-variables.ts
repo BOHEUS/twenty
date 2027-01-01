@@ -62,11 +62,12 @@ export const getSelectedRequestConstraints = (): string[] =>
   parseMultiSelectVariable(FULLENRICH_REQUEST_CONSTRAINTS_VARIABLE);
 
 export const getSelectedEnrichFields = (): FullEnrichEnrichField[] => {
-  const selected = parseMultiSelectVariable(
+  const selectedValues = parseMultiSelectVariable(
     FULLENRICH_DATA_REQUIREMENTS_VARIABLE,
-  ).filter((value): value is FullEnrichEnrichField =>
-    FULLENRICH_ENRICH_FIELDS.includes(value as FullEnrichEnrichField),
+  );
+  const selectedFields = FULLENRICH_ENRICH_FIELDS.filter((enrichField) =>
+    selectedValues.includes(enrichField),
   );
 
-  return selected.length > 0 ? selected : DEFAULT_ENRICH_FIELDS;
+  return selectedFields.length > 0 ? selectedFields : DEFAULT_ENRICH_FIELDS;
 };

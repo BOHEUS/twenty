@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichJobSubFunction',
   type: FieldType.TEXT,
   label: 'Job sub-function',
-  description:
-    'Sub-function of the current role.',
+  description: 'Sub-function of the current role.',
   icon: 'IconSubtask',
   isNullable: true,
   isUIEditable: false,

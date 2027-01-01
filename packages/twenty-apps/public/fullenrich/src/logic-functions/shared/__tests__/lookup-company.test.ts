@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
 import {
   buildCompanyLookupRequest,
   lookupCompany,
@@ -79,14 +80,19 @@ describe('lookupCompany', () => {
     ).toEqual({ status: 'not_found' });
   });
 
-  it('should report an API error', async () => {
+  it('should report FullEnrich as unavailable when rate limited', async () => {
     stubFetch(429, { code: 'error.rate.limit' });
 
-    const result = await lookupCompany({
-      company: buildCompany(),
-      apiKey: 'key',
-    });
+    await expect(
+      lookupCompany({ company: buildCompany(), apiKey: 'key' }),
+    ).rejects.toBeInstanceOf(FullEnrichUnavailableError);
+  });
 
-    expect(result.status).toBe('error');
+  it('should fail permanently when FullEnrich rejects the request', async () => {
+    stubFetch(401, { code: 'error.api.key' });
+
+    await expect(
+      lookupCompany({ company: buildCompany(), apiKey: 'key' }),
+    ).rejects.not.toBeInstanceOf(FullEnrichUnavailableError);
   });
 });

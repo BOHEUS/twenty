@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichCompanyType',
   type: FieldType.SELECT,
   label: 'Company type',
-  description:
-    'Ownership structure reported by FullEnrich.',
+  description: 'Ownership structure reported by FullEnrich.',
   icon: 'IconBuilding',
   isNullable: true,
   isUIEditable: false,

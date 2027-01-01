@@ -22,7 +22,11 @@ describe('buildTwentyPhones', () => {
       phones: [
         { number: '+1 555-123-4567', region: 'US', line_status: 'ACTIVE' },
         { number: '+1 555-000-0000', region: 'US', line_status: 'INACTIVE' },
-        { number: '+1 555-111-1111', region: 'US', ownership_match: 'MISMATCH' },
+        {
+          number: '+1 555-111-1111',
+          region: 'US',
+          ownership_match: 'MISMATCH',
+        },
         { number: '+33 1 42 86 82 82', region: 'FR', line_type: 'LANDLINE' },
       ],
     });
@@ -33,12 +37,14 @@ describe('buildTwentyPhones', () => {
     ]);
   });
 
-  it('should return undefined when no usable number came back', () => {
+  it("should return undefined when no number passed FullEnrich's verification", () => {
     expect(buildTwentyPhones({})).toBeUndefined();
     expect(
       buildTwentyPhones({
         most_probable_phone: null,
-        phones: [{ number: '+1 555-000-0000', region: 'US', line_status: 'INACTIVE' }],
+        phones: [
+          { number: '+1 555-000-0000', region: 'US', line_status: 'ACTIVE' },
+        ],
       }),
     ).toBeUndefined();
   });

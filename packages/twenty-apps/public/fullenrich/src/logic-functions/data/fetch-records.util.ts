@@ -94,14 +94,15 @@ const fetchRecordsByIds = async <TRecord>(
       },
     });
 
-    const edges = result?.[objectNamePlural]?.edges;
+    const edges: { node: unknown }[] | undefined =
+      result?.[objectNamePlural]?.edges;
     if (!edges) {
       throw new Error(
         `Failed to fetch ${objectNamePlural}: no result for ${recordIdsPage.length} record(s)`,
       );
     }
 
-    records.push(...edges.map((edge: { node: TRecord }) => edge.node));
+    records.push(...edges.map(({ node }) => node as TRecord));
   }
 
   return records;

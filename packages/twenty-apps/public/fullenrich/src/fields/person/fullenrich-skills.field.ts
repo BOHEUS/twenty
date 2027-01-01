@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichSkills',
   type: FieldType.ARRAY,
   label: 'Skills',
-  description:
-    'Skills listed on the profile.',
+  description: 'Skills listed on the profile.',
   icon: 'IconTool',
   isNullable: true,
   isUIEditable: false,

@@ -1,7 +1,10 @@
 import { RestApiClient } from 'twenty-client-sdk/rest';
 import { enqueueSnackbar } from 'twenty-sdk/front-component';
 
-export const execute = async ({
+import { buildEnrichmentSnackbarParams } from 'src/front-components/utils/build-enrichment-snackbar-params.util';
+import { type EnrichmentRequestResult } from 'src/logic-functions/types/enrichment-request-result.types';
+
+export const callEnrichLogicFunction = async ({
   path,
   recordIds,
 }: {
@@ -11,12 +14,11 @@ export const execute = async ({
   try {
     const client = new RestApiClient();
 
-    await client.post(`/s${path}`, { recordIds });
-
-    await enqueueSnackbar({
-      message: `Enriching ${recordIds.length > 1 ? 'records' : 'record'}...`,
-      variant: 'success',
+    const result = await client.post<EnrichmentRequestResult>(`/s${path}`, {
+      recordIds,
     });
+
+    await enqueueSnackbar(buildEnrichmentSnackbarParams(result));
   } catch {
     await enqueueSnackbar({
       message: 'Records enrichment failed',

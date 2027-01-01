@@ -18,5 +18,8 @@ export const buildWebhookUrl = ():
     };
   }
 
-  return { success: true, webhookUrl: `${functionsUrl}/s${WEBHOOK_FUNCTION_PATH}` };
+  return {
+    success: true,
+    webhookUrl: `${functionsUrl}/s${WEBHOOK_FUNCTION_PATH}`,
+  };
 };

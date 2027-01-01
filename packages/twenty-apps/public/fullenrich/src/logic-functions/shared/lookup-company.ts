@@ -1,6 +1,9 @@
 import { isNonEmptyString } from '@sniptt/guards';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { FULLENRICH_COMPANY_LOOKUP_URL } from 'src/constants/fullenrich-api';
+import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
+import { isTransientFailure } from 'src/logic-functions/shared/is-transient-failure';
 import { sanitizeDomain } from 'src/logic-functions/utils/sanitize-domain.util';
 import {
   type FullEnrichCompany,
@@ -12,8 +15,7 @@ import { type TwentyCompany } from 'src/logic-functions/types/twenty.types';
 export type CompanyLookupResult =
   | { status: 'found'; company: FullEnrichCompany }
   | { status: 'not_found' }
-  | { status: 'skipped' }
-  | { status: 'error'; error: string };
+  | { status: 'skipped' };
 
 // company lookup matches on a domain or a LinkedIn URL only, not on a name
 export const buildCompanyLookupRequest = (
@@ -43,7 +45,7 @@ export const lookupCompany = async ({
 }): Promise<CompanyLookupResult> => {
   const request = buildCompanyLookupRequest(company);
 
-  if (request === undefined) {
+  if (!isDefined(request)) {
     return { status: 'skipped' };
   }
 
@@ -58,23 +60,23 @@ export const lookupCompany = async ({
       body: JSON.stringify(request),
     });
   } catch (error) {
-    return {
-      status: 'error',
-      error: `FullEnrich request failed: ${error instanceof Error ? error.message : 'unknown error'}`,
-    };
+    throw new FullEnrichUnavailableError(
+      `FullEnrich request failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+    );
   }
 
   if (!response.ok) {
-    return {
-      status: 'error',
-      error: `FullEnrich returned ${response.status}: ${await response.text()}`,
-    };
+    const message = `FullEnrich returned ${response.status}: ${await response.text()}`;
+
+    throw isTransientFailure(response.status)
+      ? new FullEnrichUnavailableError(message)
+      : new Error(message);
   }
 
-  const body = (await response.json()) as FullEnrichCompanyLookupResponse;
+  const body: FullEnrichCompanyLookupResponse = await response.json();
   const [match] = body.companies ?? [];
 
-  return match === undefined
-    ? { status: 'not_found' }
-    : { status: 'found', company: match };
+  return isDefined(match)
+    ? { status: 'found', company: match }
+    : { status: 'not_found' };
 };

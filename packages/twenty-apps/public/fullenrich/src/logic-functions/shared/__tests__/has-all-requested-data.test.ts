@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { hasAllRequestedData } from 'src/logic-functions/shared/has-all-requested-data';
-import { type TwentyCompany, type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import {
+  type TwentyCompany,
+  type TwentyPerson,
+} from 'src/logic-functions/types/twenty.types';
 
 const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
   ({

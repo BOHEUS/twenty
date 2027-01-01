@@ -1,5 +1,6 @@
 import { isNonEmptyString } from '@sniptt/guards';
 import { defineLogicFunction } from 'twenty-sdk/define';
+import { isDefined } from 'twenty-sdk/utils';
 
 import { ENRICH_BATCH_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER } from 'src/constants/universal-identifiers';
 import { fetchTwentyPeople } from 'src/logic-functions/data/fetch-records.util';
@@ -7,24 +8,41 @@ import {
   enrichPeople,
   type EnrichPeopleResult,
 } from 'src/logic-functions/shared/enrich-people';
+import { runOrScheduleRetry } from 'src/logic-functions/shared/run-or-schedule-retry';
+import {
+  type EnrichBatchJobPayload,
+  ENRICHMENT_REQUEST_TYPES,
+} from 'src/logic-functions/types/enrich-batch-job.types';
 
-const handler = async (payload: {
-  recordIds?: string[];
-}): Promise<EnrichPeopleResult> => {
+const handler = async (
+  payload: Partial<EnrichBatchJobPayload>,
+): Promise<EnrichPeopleResult | { retryScheduled: true }> => {
   const recordIds = payload?.recordIds?.filter(isNonEmptyString) ?? [];
+  const requestType = ENRICHMENT_REQUEST_TYPES.find(
+    (knownRequestType) => knownRequestType === payload?.requestType,
+  );
+  const attempt = payload?.attempt ?? 1;
 
   if (recordIds.length === 0) {
     throw new Error('Enrichment batch job received no record ids.');
   }
 
-  const people = await fetchTwentyPeople(recordIds);
-  const result = await enrichPeople({ people });
+  if (!isDefined(requestType)) {
+    throw new Error('Enrichment batch job received no known request type.');
+  }
 
   console.log(
-    `Enrichment batch of ${recordIds.length} record(s): ${result.submitted} sent to FullEnrich, ${result.reverseEmailLookups} looked up by email, ${result.skipped} skipped.`,
+    `Starting ${requestType} for a batch of ${recordIds.length} person(s), attempt ${attempt}.`,
   );
 
-  return result;
+  const people = await fetchTwentyPeople(recordIds);
+
+  return runOrScheduleRetry({
+    run: () => enrichPeople({ people, requestType }),
+    payload: { recordIds, requestType, attempt },
+    logicFunctionUniversalIdentifier:
+      ENRICH_BATCH_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
+  });
 };
 
 export default defineLogicFunction({

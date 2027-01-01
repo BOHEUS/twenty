@@ -1,7 +1,7 @@
 import { defineFrontComponent } from 'twenty-sdk/define';
 import { Command, useSelectedRecordIds } from 'twenty-sdk/front-component';
 
-import { execute } from 'src/front-components/utils/call-enrich-logic-function.util';
+import { callEnrichLogicFunction } from 'src/front-components/utils/call-enrich-logic-function.util';
 import {
   ENRICH_COMPANIES_FRONT_COMPONENT_UNIVERSAL_IDENTIFIER,
   ENRICH_COMPANIES_FUNCTION_PATH,
@@ -13,7 +13,10 @@ const EnrichCompanies = () => {
   return (
     <Command
       execute={() =>
-        execute({ path: ENRICH_COMPANIES_FUNCTION_PATH, recordIds })
+        callEnrichLogicFunction({
+          path: ENRICH_COMPANIES_FUNCTION_PATH,
+          recordIds,
+        })
       }
     />
   );

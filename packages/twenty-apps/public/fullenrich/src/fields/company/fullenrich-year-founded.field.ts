@@ -13,8 +13,7 @@ export default defineField({
   name: 'fullEnrichYearFounded',
   type: FieldType.NUMBER,
   label: 'Year founded',
-  description:
-    'Year the company was founded.',
+  description: 'Year the company was founded.',
   icon: 'IconCalendar',
   isNullable: true,
   isUIEditable: false,

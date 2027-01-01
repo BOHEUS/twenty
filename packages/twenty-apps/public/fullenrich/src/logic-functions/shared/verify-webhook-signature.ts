@@ -25,7 +25,10 @@ export const verifyWebhookSignature = ({
   }
 
   if (
-    !timingSafeEqual(Buffer.from(provided, 'utf8'), Buffer.from(expected, 'utf8'))
+    !timingSafeEqual(
+      Buffer.from(provided, 'utf8'),
+      Buffer.from(expected, 'utf8'),
+    )
   ) {
     return { valid: false, error: 'Signature verification failed' };
   }

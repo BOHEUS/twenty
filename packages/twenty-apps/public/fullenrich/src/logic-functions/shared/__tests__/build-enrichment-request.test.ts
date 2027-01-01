@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { type FullEnrichEnrichField } from 'src/constants/application-variables';
 import { buildEnrichmentRequestContact } from 'src/logic-functions/shared/build-enrichment-request';
-import { type TwentyCompany, type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import {
+  type TwentyCompany,
+  type TwentyPerson,
+} from 'src/logic-functions/types/twenty.types';
 
 const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
   ({
@@ -27,7 +30,9 @@ describe('buildEnrichmentRequestContact', () => {
   it('should send a bare domain when Twenty holds a full URL', () => {
     const contact = buildEnrichmentRequestContact({
       enrichFields: ENRICH_FIELDS,
-      person: buildPerson({ companyId: '20202020-0000-4000-8000-000000000002' }),
+      person: buildPerson({
+        companyId: '20202020-0000-4000-8000-000000000002',
+      }),
       company: buildCompany({
         domainName: {
           primaryLinkLabel: '',
@@ -47,7 +52,9 @@ describe('buildEnrichmentRequestContact', () => {
   it('should pass the record ids through as custom properties', () => {
     const contact = buildEnrichmentRequestContact({
       enrichFields: ENRICH_FIELDS,
-      person: buildPerson({ companyId: '20202020-0000-4000-8000-000000000002' }),
+      person: buildPerson({
+        companyId: '20202020-0000-4000-8000-000000000002',
+      }),
       company: buildCompany(),
     });
 

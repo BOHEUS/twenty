@@ -1,3 +1,5 @@
+import { isNonEmptyString } from '@sniptt/guards';
+
 import {
   type FullEnrichContactInfo,
   type FullEnrichEmail,
@@ -10,7 +12,7 @@ const USABLE_STATUSES: FullEnrichEmail['status'][] = [
 ];
 
 const isUsable = (email: FullEnrichEmail | undefined): boolean =>
-  !!email?.email && USABLE_STATUSES.includes(email.status);
+  isNonEmptyString(email?.email) && USABLE_STATUSES.includes(email.status);
 
 export const buildTwentyEmails = (
   contactInfo: FullEnrichContactInfo,
@@ -30,7 +32,7 @@ export const buildTwentyEmails = (
       : undefined) ??
     usableEmails[0]?.email;
 
-  if (!primaryEmail) {
+  if (!isNonEmptyString(primaryEmail)) {
     return undefined;
   }
 

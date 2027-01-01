@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RetryableLogicFunctionError } from 'twenty-sdk/logic-function';
 
 import { FULLENRICH_API_KEY_VARIABLE } from 'src/constants/application-variables';
+import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
 import { enrichPeople } from 'src/logic-functions/shared/enrich-people';
 import { type TwentyPerson } from 'src/logic-functions/types/twenty.types';
 
@@ -42,13 +42,12 @@ afterEach(() => {
 describe('enrichPeople', () => {
   it('should send one bulk request for the batch', async () => {
     const result = await enrichPeople({
+      requestType: 'contact-enrichment',
       people: [buildPerson(), buildPerson({ id: 'person-2' })],
     });
 
     expect(result).toEqual({
       submitted: 2,
-      reverseEmailLookups: 0,
-      skipped: 0,
       enrichmentId: 'enrichment-id',
     });
     expect(fetch).toHaveBeenCalledOnce();
@@ -56,6 +55,7 @@ describe('enrichPeople', () => {
 
   it('should not call FullEnrich when no person can be matched', async () => {
     const result = await enrichPeople({
+      requestType: 'contact-enrichment',
       people: [
         buildPerson({
           name: { firstName: '', lastName: '' },
@@ -64,16 +64,13 @@ describe('enrichPeople', () => {
       ],
     });
 
-    expect(result).toEqual({
-      submitted: 0,
-      reverseEmailLookups: 0,
-      skipped: 1,
-    });
+    expect(result).toEqual({ submitted: 0 });
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it('should look up a person without a LinkedIn URL by their email', async () => {
     const result = await enrichPeople({
+      requestType: 'reverse-email-lookup',
       people: [
         buildPerson({
           name: { firstName: 'John', lastName: '' },
@@ -87,52 +84,60 @@ describe('enrichPeople', () => {
     });
 
     expect(result).toEqual({
-      submitted: 0,
-      reverseEmailLookups: 1,
-      skipped: 0,
-      reverseEmailEnrichmentId: 'enrichment-id',
+      submitted: 1,
+      enrichmentId: 'enrichment-id',
     });
     expect(fetch).toHaveBeenCalledWith(
-      'https://app.fullenrich.com/api/v2/contact/reverse/email/bulk',
+      'https://app.fullenrich.com/api/v2/contact/reverse/email/bulk?silentFail=true',
       expect.objectContaining({
         body: expect.stringContaining('"email":"john@winterfell.com"'),
       }),
     );
   });
 
-  it('should ask the job runner to redeliver when rate limited', async () => {
+  it('should report FullEnrich as unavailable when rate limited', async () => {
     stubFetch(429, { code: 'error.rate.limit' });
 
     await expect(
-      enrichPeople({ people: [buildPerson()] }),
-    ).rejects.toBeInstanceOf(RetryableLogicFunctionError);
+      enrichPeople({
+        people: [buildPerson()],
+        requestType: 'contact-enrichment',
+      }),
+    ).rejects.toBeInstanceOf(FullEnrichUnavailableError);
   });
 
-  it('should ask the job runner to redeliver when FullEnrich is down', async () => {
+  it('should report FullEnrich as unavailable when it is down', async () => {
     stubFetch(503);
 
     await expect(
-      enrichPeople({ people: [buildPerson()] }),
-    ).rejects.toBeInstanceOf(RetryableLogicFunctionError);
+      enrichPeople({
+        people: [buildPerson()],
+        requestType: 'contact-enrichment',
+      }),
+    ).rejects.toBeInstanceOf(FullEnrichUnavailableError);
   });
 
   it('should fail permanently when FullEnrich rejects the request', async () => {
     stubFetch(400, { code: 'error.enrichment.data.empty' });
 
-    const error = await enrichPeople({ people: [buildPerson()] }).catch(
-      (thrown: unknown) => thrown,
-    );
+    const error = await enrichPeople({
+      people: [buildPerson()],
+      requestType: 'contact-enrichment',
+    }).catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(RetryableLogicFunctionError);
+    expect(error).not.toBeInstanceOf(FullEnrichUnavailableError);
   });
 
   it('should fail permanently when the API key is missing', async () => {
     delete process.env[FULLENRICH_API_KEY_VARIABLE];
 
-    await expect(enrichPeople({ people: [buildPerson()] })).rejects.toThrow(
-      FULLENRICH_API_KEY_VARIABLE,
-    );
+    await expect(
+      enrichPeople({
+        people: [buildPerson()],
+        requestType: 'contact-enrichment',
+      }),
+    ).rejects.toThrow(FULLENRICH_API_KEY_VARIABLE);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

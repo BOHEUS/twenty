@@ -8,16 +8,18 @@ Enriches Twenty People and Companies with [FullEnrich](https://fullenrich.com) c
 - Select companies and run the same command to look each one up by its domain or LinkedIn URL. Companies known only by name are skipped, as the company lookup does not match on names.
 - Fills the person's work email, personal email and phone number, plus their profile: headline, about, location, skills, languages, education, seniority, job function and employment history.
 - Fills the linked company: description, industry, headcount, headcount range, company type, revenue range, specialties, founded year, headquarters address and office locations.
+- Saves only emails FullEnrich rates deliverable or highly probable. Catch-all emails bounce more often, so they are skipped, although FullEnrich charges a credit for them.
+- Never overwrites standard fields that already hold a value, such as name, job title or address: it only fills empty ones. Found emails and phones are added next to the existing ones, which stay primary. The app's own fields are refreshed on every run.
 - Every field this app adds carries a `fullEnrich` prefix, so it never collides with a standard Twenty field or with another enrichment app's.
-- All 27 fields are attached to the standard People and Companies index views, hidden by default: pick the ones you want from the view's field menu without the default table growing 27 columns.
+- All 27 fields are shown in a dedicated **Enriched (FullEnrich)** view on People and on Companies.
 
 ## How it works
 
-Running the command menu item does not wait for FullEnrich. The `enrich` route splits the selected records into batches of 100 (the API's per-request limit), enqueues one background job per batch, and answers immediately; each `enrich-batch` job then sends its own bulk request. A batch that is rate limited or hits an outage is redelivered by the job runner, so the 60 requests per minute limit needs no pacing in the app.
+Running the command menu item does not wait for FullEnrich. The `enrich` route splits the selected records into batches of 100 (the API's per-request limit), enqueues two background jobs per batch (contact enrichment and reverse email lookup), and answers immediately. Jobs are spaced to 30 requests per minute, leaving room for company lookups within FullEnrich's limit of 60. When FullEnrich is rate limited or down, the job tries again two minutes later, up to five attempts in total. A contact FullEnrich considers invalid is skipped without failing its batch.
 
-FullEnrich answers asynchronously and calls the app's webhook back when a batch finishes. The webhook is unauthenticated, so every payload's `X-Signature-SHA1` HMAC is verified against the API key before anything is written.
+FullEnrich answers asynchronously and calls the app's webhook back when a batch finishes. The webhook is unauthenticated, so every payload's `X-Signature-SHA1` HMAC is verified against the API key before anything is written. A rejected webhook is answered with an error status, so FullEnrich delivers it again. A record that cannot be updated is logged and does not stop the rest of the batch.
 
-Company lookups are synchronous: one call per company, five at a time, written straight back onto the record.
+Company lookups take one call per company, so each selected company gets its own background job, spaced to 25 per minute and retried the same way. A large selection therefore takes a while: 1,000 companies need about 40 minutes.
 
 Results only reach records the request itself named, and the company is only updated when the employer FullEnrich reports still matches the company the person is linked to in Twenty.
 
