@@ -4,8 +4,8 @@ Enriches Twenty People and Companies with [FullEnrich](https://fullenrich.com) c
 
 ## Features
 
-- Select people, then run "Enrich with FullEnrich" from the command menu. A person with no LinkedIn URL but an email is also looked up by that email (reverse email lookup), which returns their profile.
-- Select companies and run the same command to look each one up by its domain or LinkedIn URL. Companies known only by name are skipped, as the company lookup does not match on names.
+- Select people, then run "Enrich people" from the command menu. A person with no LinkedIn URL but an email is also looked up by that email (reverse email lookup), which returns their profile.
+- Select companies, then run "Lookup companies" to look each one up by its domain or LinkedIn URL. Companies known only by name are skipped, as the company lookup does not match on names.
 - Fills the person's work email, personal email and phone number, plus their profile: headline, about, location, skills, languages, education, seniority, job function and employment history.
 - Fills the linked company: description, industry, headcount, headcount range, company type, revenue range, specialties, founded year, headquarters address and office locations.
 - Saves only emails FullEnrich rates deliverable or highly probable. Catch-all emails bounce more often, so they are skipped, although FullEnrich charges a credit for them.
