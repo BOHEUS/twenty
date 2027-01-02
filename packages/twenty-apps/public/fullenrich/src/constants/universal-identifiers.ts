@@ -1,5 +1,5 @@
-export const APP_DISPLAY_NAME = 'FullEnrich contact enrichment';
-export const APP_DESCRIPTION = 'Enrich contact with FullEnrich';
+export const APP_DISPLAY_NAME = 'FullEnrich';
+export const APP_DESCRIPTION = 'Enrich People and Companies with FullEnrich';
 export const APPLICATION_UNIVERSAL_IDENTIFIER =
   'a1d553e8-b574-4f72-b1ce-640021938854';
 export const DEFAULT_ROLE_UNIVERSAL_IDENTIFIER =
