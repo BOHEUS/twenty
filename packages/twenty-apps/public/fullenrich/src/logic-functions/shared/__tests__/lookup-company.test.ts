@@ -5,9 +5,11 @@ import {
   buildCompanyLookupRequest,
   lookupCompany,
 } from 'src/logic-functions/shared/lookup-company';
-import { type TwentyCompany } from 'src/logic-functions/types/twenty.types';
+import { type FetchedTwentyCompany } from 'src/logic-functions/types/twenty.types';
 
-const buildCompany = (overrides: Partial<TwentyCompany> = {}): TwentyCompany =>
+const buildCompany = (
+  overrides: Partial<FetchedTwentyCompany> = {},
+): FetchedTwentyCompany =>
   ({
     id: 'company-1',
     name: 'Anthropic',
@@ -17,7 +19,7 @@ const buildCompany = (overrides: Partial<TwentyCompany> = {}): TwentyCompany =>
     },
     linkedinLink: { primaryLinkLabel: '', primaryLinkUrl: '' },
     ...overrides,
-  }) as TwentyCompany;
+  }) as FetchedTwentyCompany;
 
 const stubFetch = (status: number, body: object) =>
   vi.stubGlobal(

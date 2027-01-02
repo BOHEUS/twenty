@@ -5,6 +5,7 @@ import {
   FULLENRICH_RETRY_DELAY_MS,
 } from 'src/constants/fullenrich-api';
 import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
+import { logger } from 'src/logic-functions/utils/logger.util';
 
 export const runOrScheduleRetry = async <
   TPayload extends { attempt: number },
@@ -35,7 +36,7 @@ export const runOrScheduleRetry = async <
       delayMs: FULLENRICH_RETRY_DELAY_MS,
     });
 
-    console.warn(
+    logger.warn(
       `FullEnrich is unavailable, attempt ${payload.attempt + 1} runs in ${FULLENRICH_RETRY_DELAY_MS / 1000} seconds.`,
     );
 

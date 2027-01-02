@@ -1,20 +1,19 @@
 import { enqueueJobs, type EnqueueJobsInput } from 'twenty-sdk/logic-function';
 
 import { chunk } from 'src/logic-functions/utils/chunk.util';
+import { logger } from 'src/logic-functions/utils/logger.util';
 
 const MAX_JOBS_PER_ENQUEUE = 200;
 
 export const enqueuePacedJobs = async ({
   logicFunctionUniversalIdentifier,
-  payloads,
+  jobs,
   limiter,
 }: {
   logicFunctionUniversalIdentifier: string;
-  payloads: Record<string, unknown>[];
+  jobs: NonNullable<EnqueueJobsInput['jobs']>;
   limiter: NonNullable<EnqueueJobsInput['limiter']>;
 }): Promise<void> => {
-  const jobs = payloads.map((payload) => ({ payload }));
-
   for (const jobsChunk of chunk({ items: jobs, size: MAX_JOBS_PER_ENQUEUE })) {
     await enqueueJobs({
       logicFunctionUniversalIdentifier,
@@ -23,5 +22,5 @@ export const enqueuePacedJobs = async ({
     });
   }
 
-  console.log(`Enqueued ${jobs.length} FullEnrich job(s).`);
+  logger.info(`Enqueued ${jobs.length} job(s).`);
 };

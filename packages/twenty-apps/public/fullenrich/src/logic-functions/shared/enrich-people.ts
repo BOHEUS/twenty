@@ -7,7 +7,6 @@ import {
   FULLENRICH_REVERSE_EMAIL_BULK_URL,
 } from 'src/constants/fullenrich-api';
 import { fetchTwentyCompanies } from 'src/logic-functions/data/fetch-records.util';
-import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
 import {
   buildEnrichmentRequest,
   buildEnrichmentRequestContact,
@@ -21,13 +20,13 @@ import {
   getSelectedRequestConstraints,
 } from 'src/logic-functions/shared/get-application-variables';
 import { hasAllRequestedData } from 'src/logic-functions/shared/has-all-requested-data';
-import { isTransientFailure } from 'src/logic-functions/shared/is-transient-failure';
-import { sendRequestToFullEnrich } from 'src/logic-functions/shared/send-request-to-fullenrich';
+import { postToFullEnrich } from 'src/logic-functions/shared/post-to-fullenrich';
 import { type EnrichmentRequestType } from 'src/logic-functions/types/enrich-batch-job.types';
 import {
-  type TwentyCompany,
-  type TwentyPerson,
+  type FetchedTwentyCompany,
+  type FetchedTwentyPerson,
 } from 'src/logic-functions/types/twenty.types';
+import { logger } from 'src/logic-functions/utils/logger.util';
 
 export type EnrichPeopleResult = {
   submitted: number;
@@ -35,8 +34,8 @@ export type EnrichPeopleResult = {
 };
 
 const fetchCompaniesByPersonCompanyId = async (
-  people: TwentyPerson[],
-): Promise<Map<string, TwentyCompany>> => {
+  people: FetchedTwentyPerson[],
+): Promise<Map<string, FetchedTwentyCompany>> => {
   const companyIds = people
     .map(({ companyId }) => companyId)
     .filter(isNonEmptyString);
@@ -46,13 +45,28 @@ const fetchCompaniesByPersonCompanyId = async (
   return new Map(companies.map((company) => [company.id, company]));
 };
 
+// The request is accepted and billed at this point, so an unreadable body must
+// not fail the job
+const readEnrichmentId = async (
+  response: Response,
+): Promise<string | undefined> => {
+  try {
+    const { enrichment_id: enrichmentId }: { enrichment_id?: string } =
+      await response.json();
+
+    return enrichmentId;
+  } catch {
+    return undefined;
+  }
+};
+
 // Sends at most one request: a retry after a second one failed would send, and
 // possibly bill, the first one again
 export const enrichPeople = async ({
   people,
   requestType,
 }: {
-  people: TwentyPerson[];
+  people: FetchedTwentyPerson[];
   requestType: EnrichmentRequestType;
 }): Promise<EnrichPeopleResult> => {
   if (people.length > FULLENRICH_MAX_CONTACTS_PER_REQUEST) {
@@ -75,7 +89,7 @@ export const enrichPeople = async ({
   const enrichFields = getSelectedEnrichFields();
   const selectedConstraints = getSelectedRequestConstraints();
   const companiesById = await fetchCompaniesByPersonCompanyId(people);
-  const getCompany = ({ companyId }: TwentyPerson) =>
+  const getCompany = ({ companyId }: FetchedTwentyPerson) =>
     isNonEmptyString(companyId) ? companiesById.get(companyId) : undefined;
 
   const peopleToEnrich = people.filter(
@@ -97,7 +111,7 @@ export const enrichPeople = async ({
         });
 
         if (!isDefined(contact) && !isDefined(buildReverseEmailEntry(person))) {
-          console.warn(
+          logger.warn(
             `Person ${person.id} has no LinkedIn URL, no full name with a company and no email, so FullEnrich cannot match it.`,
           );
         }
@@ -133,25 +147,16 @@ export const enrichPeople = async ({
     return { submitted };
   }
 
-  const sendResult = await sendRequestToFullEnrich({
+  const response = await postToFullEnrich({
     url,
     request,
     apiKey: apiKeyResult.apiKey,
   });
+  const enrichmentId = await readEnrichmentId(response);
 
-  if (!sendResult.success) {
-    console.error(
-      `FullEnrich ${requestType} request failed: ${sendResult.error}`,
-    );
-
-    throw isTransientFailure(sendResult.status)
-      ? new FullEnrichUnavailableError(sendResult.error)
-      : new Error(sendResult.error);
-  }
-
-  console.log(
-    `FullEnrich accepted ${requestType} request for ${submitted} person(s), enrichment ${sendResult.enrichmentId ?? 'without an id'}.`,
+  logger.info(
+    `FullEnrich accepted ${requestType} request for ${submitted} person(s), enrichment ${enrichmentId ?? 'without an id'}.`,
   );
 
-  return { submitted, enrichmentId: sendResult.enrichmentId };
+  return { submitted, enrichmentId };
 };

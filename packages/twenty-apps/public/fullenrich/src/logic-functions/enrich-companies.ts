@@ -1,4 +1,3 @@
-import { isNonEmptyString } from '@sniptt/guards';
 import { defineLogicFunction, type RoutePayload } from 'twenty-sdk/define';
 import { isDefined } from 'twenty-sdk/utils';
 
@@ -9,7 +8,7 @@ import {
 } from 'src/constants/universal-identifiers';
 import { fetchTwentyCompanies } from 'src/logic-functions/data/fetch-records.util';
 import { enqueuePacedJobs } from 'src/logic-functions/shared/enqueue-paced-jobs';
-import { getFullEnrichApiKey } from 'src/logic-functions/shared/get-application-variables';
+import { readEnrichmentRequest } from 'src/logic-functions/shared/read-enrichment-request';
 import { buildCompanyLookupRequest } from 'src/logic-functions/shared/lookup-company';
 import { rejectEnrichment } from 'src/logic-functions/shared/reject-enrichment';
 import { type EnrichCompanyJobPayload } from 'src/logic-functions/types/enrich-company-job.types';
@@ -18,34 +17,31 @@ import { type EnrichmentRequestResult } from 'src/logic-functions/types/enrichme
 const handler = async (
   params: RoutePayload<{ recordIds?: string[] }>,
 ): Promise<EnrichmentRequestResult> => {
-  const recordIds = [
-    ...new Set(params.body?.recordIds?.filter(isNonEmptyString) ?? []),
-  ];
-
-  if (recordIds.length === 0) {
-    return rejectEnrichment('No record ids were given to enrich.');
+  const requestResult = readEnrichmentRequest(params);
+  if (!requestResult.success) {
+    return rejectEnrichment(requestResult.error);
   }
 
-  const apiKeyResult = getFullEnrichApiKey();
-  if (!apiKeyResult.success) {
-    return rejectEnrichment(apiKeyResult.error);
-  }
-
+  const { recordIds } = requestResult;
   const companies = await fetchTwentyCompanies(recordIds);
-  const payloads = companies
+  const jobs = companies
     .filter((company) => isDefined(buildCompanyLookupRequest(company)))
-    .map(({ id }): EnrichCompanyJobPayload => ({ companyId: id, attempt: 1 }));
+    .map(({ id }) => {
+      const payload: EnrichCompanyJobPayload = { companyId: id, attempt: 1 };
+
+      return { payload };
+    });
 
   await enqueuePacedJobs({
     logicFunctionUniversalIdentifier:
       ENRICH_COMPANY_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
-    payloads,
+    jobs,
     limiter: FULLENRICH_COMPANY_LOOKUP_LIMITER,
   });
 
   return {
-    queuedCount: payloads.length,
-    skippedCount: recordIds.length - payloads.length,
+    queuedCount: jobs.length,
+    skippedCount: recordIds.length - jobs.length,
   };
 };
 

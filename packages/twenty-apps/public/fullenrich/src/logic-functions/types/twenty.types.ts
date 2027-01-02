@@ -143,3 +143,12 @@ export type ExistingTwentyPerson = Pick<
   TwentyPerson,
   'name' | 'emails' | 'phones' | 'linkedinLink' | 'jobTitle'
 >;
+
+export type FetchedTwentyCompany = ExistingTwentyCompany &
+  Pick<TwentyCompany, 'id' | 'fullEnrichHeadcount'>;
+
+export type FetchedTwentyPerson = ExistingTwentyPerson &
+  Pick<
+    TwentyPerson,
+    'id' | 'companyId' | 'fullEnrichAbout' | 'fullEnrichLocation'
+  >;

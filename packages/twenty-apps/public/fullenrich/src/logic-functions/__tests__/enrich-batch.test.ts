@@ -5,11 +5,12 @@ import { type EnrichBatchJobPayload } from 'src/logic-functions/types/enrich-bat
 
 const enqueueJobs = vi.fn();
 const enrichPeople = vi.fn();
+const fetchTwentyPeople = vi.fn();
 
 vi.mock('twenty-sdk/logic-function', () => ({ enqueueJobs }));
 vi.mock('src/logic-functions/shared/enrich-people', () => ({ enrichPeople }));
 vi.mock('src/logic-functions/data/fetch-records.util', () => ({
-  fetchTwentyPeople: vi.fn(async () => []),
+  fetchTwentyPeople,
 }));
 
 const { default: enrichBatchLogicFunction } =
@@ -30,6 +31,7 @@ const runJob = (payload: EnrichBatchJobPayload) =>
 beforeEach(() => {
   enqueueJobs.mockReset();
   enrichPeople.mockReset();
+  fetchTwentyPeople.mockReset().mockResolvedValue([]);
 });
 
 describe('enrich-batch', () => {
@@ -57,5 +59,28 @@ describe('enrich-batch', () => {
 
     await expect(runJob(PAYLOAD)).rejects.toThrow('400');
     expect(enqueueJobs).not.toHaveBeenCalled();
+  });
+
+  it('should queue a reverse email lookup only when someone needs it', async () => {
+    enrichPeople.mockResolvedValue({ submitted: 1 });
+    const payload: EnrichBatchJobPayload = {
+      ...PAYLOAD,
+      requestType: 'contact-enrichment',
+    };
+
+    await runJob(payload);
+    expect(enqueueJobs).not.toHaveBeenCalled();
+
+    fetchTwentyPeople.mockResolvedValue([
+      { id: 'person-1', emails: { primaryEmail: 'john@example.com' } },
+    ]);
+
+    await runJob({ ...payload, attempt: 2 });
+    expect(enqueueJobs).not.toHaveBeenCalled();
+
+    await runJob(payload);
+    expect(enqueueJobs).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ jobs: [{ payload: PAYLOAD }] }),
+    );
   });
 });

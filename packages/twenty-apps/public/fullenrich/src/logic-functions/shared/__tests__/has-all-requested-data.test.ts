@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { hasAllRequestedData } from 'src/logic-functions/shared/has-all-requested-data';
 import {
-  type TwentyCompany,
-  type TwentyPerson,
+  type FetchedTwentyCompany,
+  type FetchedTwentyPerson,
 } from 'src/logic-functions/types/twenty.types';
 
-const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
+const buildPerson = (
+  overrides: Partial<FetchedTwentyPerson> = {},
+): FetchedTwentyPerson =>
   ({
     id: '20202020-0000-4000-8000-000000000001',
     name: { firstName: 'John', lastName: 'Snow' },
@@ -21,15 +23,17 @@ const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
     fullEnrichAbout: null,
     fullEnrichLocation: null,
     ...overrides,
-  }) as TwentyPerson;
+  }) as FetchedTwentyPerson;
 
-const buildCompany = (overrides: Partial<TwentyCompany> = {}): TwentyCompany =>
+const buildCompany = (
+  overrides: Partial<FetchedTwentyCompany> = {},
+): FetchedTwentyCompany =>
   ({
     id: '20202020-0000-4000-8000-000000000002',
     name: 'Example Inc',
     fullEnrichHeadcount: null,
     ...overrides,
-  }) as TwentyCompany;
+  }) as FetchedTwentyCompany;
 
 describe('hasAllRequestedData', () => {
   it('should always enrich when no constraint was selected', () => {

@@ -10,7 +10,7 @@ import {
 
 export default defineCommandMenuItem({
   universalIdentifier: ENRICH_PEOPLE_COMMAND_MENU_ITEM_UNIVERSAL_IDENTIFIER,
-  label: 'Enrich with FullEnrich',
+  label: 'Enrich people',
   availabilityObjectUniversalIdentifier:
     STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.person.universalIdentifier,
   frontComponentUniversalIdentifier:

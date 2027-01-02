@@ -11,6 +11,7 @@ import { getFullEnrichApiKey } from 'src/logic-functions/shared/get-application-
 import { lookupCompany } from 'src/logic-functions/shared/lookup-company';
 import { runOrScheduleRetry } from 'src/logic-functions/shared/run-or-schedule-retry';
 import { type EnrichCompanyJobPayload } from 'src/logic-functions/types/enrich-company-job.types';
+import { logger } from 'src/logic-functions/utils/logger.util';
 
 const handler = async (
   payload: Partial<EnrichCompanyJobPayload>,
@@ -29,7 +30,7 @@ const handler = async (
 
   const company = await fetchTwentyCompany(companyId);
   if (!isDefined(company)) {
-    console.warn(`Company ${companyId} not found.`);
+    logger.warn(`Company ${companyId} not found.`);
 
     return { status: 'missing' };
   }
@@ -57,7 +58,7 @@ const handler = async (
     });
   }
 
-  console.log(`FullEnrich lookup of company ${companyId}: ${lookup.status}.`);
+  logger.info(`FullEnrich lookup of company ${companyId}: ${lookup.status}.`);
 
   return { status: lookup.status };
 };

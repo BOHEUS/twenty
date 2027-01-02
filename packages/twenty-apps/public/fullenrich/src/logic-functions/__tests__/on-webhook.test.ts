@@ -6,16 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULLENRICH_API_KEY_VARIABLE } from 'src/constants/application-variables';
 import { FULLENRICH_SIGNATURE_HEADER } from 'src/constants/fullenrich-api';
 import { type FullEnrichWebhookPayload } from 'src/logic-functions/types/fullenrich.types';
+import {
+  type EnrichmentSave,
+  type SaveEnrichmentJobPayload,
+} from 'src/logic-functions/types/save-enrichment-job.types';
 
 const API_KEY = 'secret-key';
 
 const query = vi.fn();
-const mutation = vi.fn();
+const enqueueJobs = vi.fn();
 
+vi.mock('twenty-sdk/logic-function', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('twenty-sdk/logic-function')>()),
+  enqueueJobs,
+}));
 vi.mock('twenty-client-sdk/core', () => ({
   CoreApiClient: class {
     query = query;
-    mutation = mutation;
   },
 }));
 
@@ -61,21 +68,36 @@ const callWebhook = (
   );
 };
 
+const getQueuedSaves = (): EnrichmentSave[] =>
+  enqueueJobs.mock.calls.flatMap(([{ jobs }]) =>
+    jobs.flatMap(
+      ({ payload }: { payload: SaveEnrichmentJobPayload }) => payload.saves,
+    ),
+  );
+
+const buildRecordWithCompany = (personId: string, domain: string) => ({
+  input: {},
+  custom: { personId, companyId: 'company-1' },
+  profile: {
+    employment: { current: { company: { name: 'Example', domain } } },
+  },
+});
+
 beforeEach(() => {
   process.env[FULLENRICH_API_KEY_VARIABLE] = API_KEY;
+  enqueueJobs.mockReset();
   query.mockReset().mockResolvedValue({
-    people: {
+    companies: {
       edges: [
         {
           node: {
-            id: 'person-2',
-            emails: { primaryEmail: 'kept@crm.com', additionalEmails: null },
+            id: 'company-1',
+            domainName: { primaryLinkUrl: 'example.com' },
           },
         },
       ],
     },
   });
-  mutation.mockReset().mockResolvedValue({ updatePerson: { id: 'person-2' } });
 });
 
 afterEach(() => {
@@ -83,71 +105,61 @@ afterEach(() => {
 });
 
 describe('on-webhook', () => {
-  it('should skip a deleted person and keep the existing email of the next one', async () => {
-    const result = await callWebhook([
-      buildRecord('person-1'),
-      buildRecord('person-2'),
+  it('should queue the results in paced jobs a redelivery cannot duplicate', async () => {
+    const result = await callWebhook(
+      Array.from({ length: 41 }, (_unused, index) =>
+        buildRecord(`person-${index}`),
+      ),
+    );
+
+    expect(result).toEqual({ queuedSaves: 41 });
+
+    const [{ jobs, limiter }] = enqueueJobs.mock.calls[0];
+    expect(limiter).toEqual({ max: 5, durationMs: 60_000 });
+    expect(jobs.map(({ jobId }: { jobId: string }) => jobId)).toEqual([
+      'save-enrichment-1-FINISHED-0',
+      'save-enrichment-1-FINISHED-1',
+    ]);
+  });
+
+  it('should save a company shared by several people once', async () => {
+    await callWebhook([
+      buildRecordWithCompany('person-1', 'previous-employer.com'),
+      buildRecordWithCompany('person-2', 'example.com'),
+      buildRecordWithCompany('person-3', 'example.com'),
     ]);
 
-    expect(result).toEqual({
-      updatedPeople: 1,
-      updatedCompanies: 0,
-      failedUpdates: 0,
-    });
-    expect(mutation).toHaveBeenCalledOnce();
-    expect(mutation.mock.calls[0][0].updatePerson.__args).toMatchObject({
-      id: 'person-2',
-      data: {
-        emails: {
-          primaryEmail: 'kept@crm.com',
-          additionalEmails: ['person-2@example.com'],
-        },
-      },
-    });
-  });
-
-  it('should keep processing the batch after a rejected update', async () => {
-    query.mockResolvedValue({
-      people: {
-        edges: [{ node: { id: 'person-1' } }, { node: { id: 'person-2' } }],
-      },
-    });
-    mutation.mockRejectedValueOnce(new Error('Invalid value'));
-
     expect(
-      await callWebhook([buildRecord('person-1'), buildRecord('person-2')]),
-    ).toEqual({ updatedPeople: 1, updatedCompanies: 0, failedUpdates: 1 });
+      getQueuedSaves().map(({ type, recordId }) => [type, recordId]),
+    ).toEqual([
+      ['person', 'person-1'],
+      ['person', 'person-2'],
+      ['person', 'person-3'],
+      ['company', 'company-1'],
+    ]);
   });
 
-  it('should ask for a redelivery when nothing could be written', async () => {
-    mutation.mockRejectedValue(new Error('Database unavailable'));
-
-    expect(await callWebhook([buildRecord('person-2')])).toMatchObject({
-      status: 500,
-    });
-  });
-
-  it('should answer 401 to a wrong signature without writing', async () => {
+  it('should not save a person nothing came back for', async () => {
     expect(
-      await callWebhook([buildRecord('person-2')], 'another-key'),
+      await callWebhook([
+        { input: {}, custom: { personId: 'person-1' }, contact_info: {} },
+      ]),
+    ).toEqual({ queuedSaves: 0 });
+    expect(enqueueJobs).not.toHaveBeenCalled();
+  });
+
+  it('should answer 401 to a wrong signature without queuing', async () => {
+    expect(
+      await callWebhook([buildRecord('person-1')], 'another-key'),
     ).toMatchObject({ status: 401 });
-    expect(mutation).not.toHaveBeenCalled();
+    expect(enqueueJobs).not.toHaveBeenCalled();
   });
 
   it('should ask for a redelivery when the API key is missing', async () => {
     delete process.env[FULLENRICH_API_KEY_VARIABLE];
 
-    expect(await callWebhook([buildRecord('person-2')])).toMatchObject({
+    expect(await callWebhook([buildRecord('person-1')])).toMatchObject({
       status: 500,
     });
-  });
-
-  it('should not mark a person as enriched when nothing came back', async () => {
-    const result = await callWebhook([
-      { input: {}, custom: { personId: 'person-2' }, contact_info: {} },
-    ]);
-
-    expect(result).toMatchObject({ updatedPeople: 0, failedUpdates: 0 });
-    expect(mutation).not.toHaveBeenCalled();
   });
 });

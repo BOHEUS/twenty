@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('enrich route', () => {
-  it('should enqueue both request types per hundred records, paced', async () => {
+  it('should enqueue a paced contact enrichment per hundred records', async () => {
     const recordIds = Array.from(
       { length: 250 },
       (_unused, index) => `person-${index}`,
@@ -58,11 +58,8 @@ describe('enrich route', () => {
       ]),
     ).toEqual([
       ['contact-enrichment', 100],
-      ['reverse-email-lookup', 100],
       ['contact-enrichment', 100],
-      ['reverse-email-lookup', 100],
       ['contact-enrichment', 50],
-      ['reverse-email-lookup', 50],
     ]);
     expect(limiter).toEqual({ max: 30, durationMs: 60_000 });
     expect(result).toEqual({ queuedCount: 250, skippedCount: 0 });
@@ -70,11 +67,11 @@ describe('enrich route', () => {
 
   it('should stay within the number of jobs accepted per call', async () => {
     await callRoute(
-      Array.from({ length: 10_001 }, (_unused, index) => `person-${index}`),
+      Array.from({ length: 20_001 }, (_unused, index) => `person-${index}`),
     );
 
     expect(enqueueJobs.mock.calls.map(([{ jobs }]) => jobs.length)).toEqual([
-      200, 2,
+      200, 1,
     ]);
   });
 

@@ -11,7 +11,7 @@ import {
 
 export default defineCommandMenuItem({
   universalIdentifier: ENRICH_COMPANIES_COMMAND_MENU_ITEM_UNIVERSAL_IDENTIFIER,
-  label: 'Enrich with FullEnrich',
+  label: 'Lookup companies',
   availabilityObjectUniversalIdentifier:
     STANDARD_OBJECT_UNIVERSAL_IDENTIFIERS.company.universalIdentifier,
   frontComponentUniversalIdentifier:

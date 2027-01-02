@@ -9,12 +9,12 @@ import {
   type FullEnrichReverseEmailRequest,
 } from 'src/logic-functions/types/fullenrich.types';
 import {
-  type TwentyCompany,
-  type TwentyPerson,
+  type FetchedTwentyCompany,
+  type FetchedTwentyPerson,
 } from 'src/logic-functions/types/twenty.types';
 
 const buildCustomProperties = (
-  person: TwentyPerson,
+  person: FetchedTwentyPerson,
 ): FullEnrichCustomProperties => ({
   personId: person.id,
   ...(isNonEmptyString(person.companyId) && { companyId: person.companyId }),
@@ -27,8 +27,8 @@ export const buildEnrichmentRequestContact = ({
   company,
   enrichFields,
 }: {
-  person: TwentyPerson;
-  company?: TwentyCompany;
+  person: FetchedTwentyPerson;
+  company?: FetchedTwentyCompany;
   enrichFields: FullEnrichEnrichField[];
 }): FullEnrichRequestContact | undefined => {
   const linkedinUrl = person.linkedinLink?.primaryLinkUrl?.trim();
@@ -77,7 +77,7 @@ const buildRequestName = (contacts: FullEnrichRequestContact[]): string => {
 // contact enrichment only returns a profile for a LinkedIn URL, so a person
 // without one but with an email gets their profile from reverse email lookup
 export const buildReverseEmailEntry = (
-  person: TwentyPerson,
+  person: FetchedTwentyPerson,
 ): FullEnrichReverseEmailRequest['data'][number] | undefined => {
   const email = person.emails?.primaryEmail?.trim();
 

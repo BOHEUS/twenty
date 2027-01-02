@@ -3,13 +3,13 @@ import { isDefined } from 'twenty-sdk/utils';
 
 import { type RequestConstraint } from 'src/constants/application-variables';
 import {
-  type TwentyCompany,
-  type TwentyPerson,
+  type FetchedTwentyCompany,
+  type FetchedTwentyPerson,
 } from 'src/logic-functions/types/twenty.types';
 
 type ConstraintTarget = {
-  person: TwentyPerson;
-  company?: TwentyCompany;
+  person: FetchedTwentyPerson;
+  company?: FetchedTwentyCompany;
 };
 
 const CONSTRAINT_PREDICATES: Record<

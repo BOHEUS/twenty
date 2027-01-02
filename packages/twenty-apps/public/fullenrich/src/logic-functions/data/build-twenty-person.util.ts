@@ -3,6 +3,7 @@ import { isDefined } from 'twenty-sdk/utils';
 
 import { buildTwentyEmails } from 'src/logic-functions/data/build-twenty-emails.util';
 import { buildTwentyPhones } from 'src/logic-functions/data/build-twenty-phones.util';
+import { buildLinkedinLink } from 'src/logic-functions/data/build-linkedin-link.util';
 import { matchSelectValue } from 'src/logic-functions/data/match-select-value.util';
 import { mergeEmails } from 'src/logic-functions/data/merge-emails.util';
 import { mergePhones } from 'src/logic-functions/data/merge-phones.util';
@@ -32,6 +33,7 @@ export const buildTwentyPerson = ({
 }): TwentyPersonUpdate => {
   const currentPosition = profile?.employment?.current;
   const professionalNetwork = profile?.social_profiles?.professional_network;
+  const linkedinLink = buildLinkedinLink(professionalNetwork);
   const location = profile?.location;
   const jobFunction = currentPosition?.job_functions?.[0];
   const seniority = matchSelectValue(currentPosition?.seniority, SENIORITIES);
@@ -84,12 +86,7 @@ export const buildTwentyPerson = ({
       fullEnrichEducations: profile.educations,
     }),
     ...(!isNonEmptyString(existingPerson.linkedinLink?.primaryLinkUrl) &&
-      isNonEmptyString(professionalNetwork?.url) && {
-        linkedinLink: {
-          primaryLinkLabel: professionalNetwork?.handle ?? '',
-          primaryLinkUrl: professionalNetwork.url,
-        },
-      }),
+      isDefined(linkedinLink) && { linkedinLink }),
     ...(isDefined(professionalNetwork?.connection_count) &&
       professionalNetwork.connection_count > 0 && {
         fullEnrichLinkedinConnectionCount: professionalNetwork.connection_count,

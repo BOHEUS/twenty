@@ -1,6 +1,7 @@
 import { isNonEmptyArray, isNonEmptyString } from '@sniptt/guards';
 import { isDefined } from 'twenty-sdk/utils';
 
+import { buildLinkedinLink } from 'src/logic-functions/data/build-linkedin-link.util';
 import { matchSelectValue } from 'src/logic-functions/data/match-select-value.util';
 import { sanitizeDomain } from 'src/logic-functions/utils/sanitize-domain.util';
 import {
@@ -77,6 +78,7 @@ export const buildTwentyCompany = ({
   enrichedAt: string;
 }): TwentyCompanyUpdate => {
   const professionalNetwork = company.social_profiles?.professional_network;
+  const linkedinLink = buildLinkedinLink(professionalNetwork);
   // Twenty's domainName holds a domain, so the bare one wins over the full URL
   const domainName = isNonEmptyString(company.domain)
     ? company.domain
@@ -99,12 +101,7 @@ export const buildTwentyCompany = ({
         domainName: { primaryLinkLabel: '', primaryLinkUrl: domainName },
       }),
     ...(!isNonEmptyString(existingCompany.linkedinLink?.primaryLinkUrl) &&
-      isNonEmptyString(professionalNetwork?.url) && {
-        linkedinLink: {
-          primaryLinkLabel: professionalNetwork?.handle ?? '',
-          primaryLinkUrl: professionalNetwork.url,
-        },
-      }),
+      isDefined(linkedinLink) && { linkedinLink }),
     ...(isEmptyAddress(existingCompany.address) &&
       isDefined(address) && { address }),
     ...(isNonEmptyString(company.description) && {

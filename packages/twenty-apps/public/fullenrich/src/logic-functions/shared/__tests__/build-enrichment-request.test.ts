@@ -3,26 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { type FullEnrichEnrichField } from 'src/constants/application-variables';
 import { buildEnrichmentRequestContact } from 'src/logic-functions/shared/build-enrichment-request';
 import {
-  type TwentyCompany,
-  type TwentyPerson,
+  type FetchedTwentyCompany,
+  type FetchedTwentyPerson,
 } from 'src/logic-functions/types/twenty.types';
 
-const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
+const buildPerson = (
+  overrides: Partial<FetchedTwentyPerson> = {},
+): FetchedTwentyPerson =>
   ({
     id: '20202020-0000-4000-8000-000000000001',
     name: { firstName: 'John', lastName: 'Snow' },
     linkedinLink: { primaryLinkLabel: '', primaryLinkUrl: '' },
     companyId: null,
     ...overrides,
-  }) as TwentyPerson;
+  }) as FetchedTwentyPerson;
 
-const buildCompany = (overrides: Partial<TwentyCompany> = {}): TwentyCompany =>
+const buildCompany = (
+  overrides: Partial<FetchedTwentyCompany> = {},
+): FetchedTwentyCompany =>
   ({
     id: '20202020-0000-4000-8000-000000000002',
     name: 'Example Inc',
     domainName: { primaryLinkLabel: '', primaryLinkUrl: 'example.com' },
     ...overrides,
-  }) as TwentyCompany;
+  }) as FetchedTwentyCompany;
 
 const ENRICH_FIELDS: FullEnrichEnrichField[] = ['contact.work_emails'];
 

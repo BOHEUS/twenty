@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULLENRICH_API_KEY_VARIABLE } from 'src/constants/application-variables';
 import { FullEnrichUnavailableError } from 'src/logic-functions/errors/fullenrich-unavailable-error';
 import { enrichPeople } from 'src/logic-functions/shared/enrich-people';
-import { type TwentyPerson } from 'src/logic-functions/types/twenty.types';
+import { type FetchedTwentyPerson } from 'src/logic-functions/types/twenty.types';
 
 vi.mock('src/logic-functions/data/fetch-records.util', () => ({
   fetchTwentyCompanies: vi.fn(async () => []),
 }));
 
-const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
+const buildPerson = (
+  overrides: Partial<FetchedTwentyPerson> = {},
+): FetchedTwentyPerson =>
   ({
     id: '20202020-0000-4000-8000-000000000001',
     name: { firstName: 'John', lastName: 'Snow' },
@@ -19,7 +21,7 @@ const buildPerson = (overrides: Partial<TwentyPerson> = {}): TwentyPerson =>
     },
     companyId: null,
     ...overrides,
-  }) as TwentyPerson;
+  }) as FetchedTwentyPerson;
 
 const stubFetch = (status: number, body: object = {}) =>
   vi.stubGlobal(

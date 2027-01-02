@@ -1,4 +1,3 @@
-import { isNonEmptyString } from '@sniptt/guards';
 import { defineLogicFunction, type RoutePayload } from 'twenty-sdk/define';
 
 import {
@@ -11,29 +10,18 @@ import {
 } from 'src/constants/universal-identifiers';
 import { buildWebhookUrl } from 'src/logic-functions/shared/build-webhook-url';
 import { enqueuePacedJobs } from 'src/logic-functions/shared/enqueue-paced-jobs';
-import { getFullEnrichApiKey } from 'src/logic-functions/shared/get-application-variables';
+import { readEnrichmentRequest } from 'src/logic-functions/shared/read-enrichment-request';
 import { rejectEnrichment } from 'src/logic-functions/shared/reject-enrichment';
-import {
-  type EnrichBatchJobPayload,
-  ENRICHMENT_REQUEST_TYPES,
-} from 'src/logic-functions/types/enrich-batch-job.types';
+import { type EnrichBatchJobPayload } from 'src/logic-functions/types/enrich-batch-job.types';
 import { type EnrichmentRequestResult } from 'src/logic-functions/types/enrichment-request-result.types';
 import { chunk } from 'src/logic-functions/utils/chunk.util';
 
 const handler = async (
   params: RoutePayload<{ recordIds?: string[] }>,
 ): Promise<EnrichmentRequestResult> => {
-  const recordIds = [
-    ...new Set(params.body?.recordIds?.filter(isNonEmptyString) ?? []),
-  ];
-
-  if (recordIds.length === 0) {
-    return rejectEnrichment('No record ids were given to enrich.');
-  }
-
-  const apiKeyResult = getFullEnrichApiKey();
-  if (!apiKeyResult.success) {
-    return rejectEnrichment(apiKeyResult.error);
+  const requestResult = readEnrichmentRequest(params);
+  if (!requestResult.success) {
+    return rejectEnrichment(requestResult.error);
   }
 
   const webhookUrlResult = buildWebhookUrl();
@@ -41,21 +29,23 @@ const handler = async (
     return rejectEnrichment(webhookUrlResult.error);
   }
 
-  const batches = chunk({
-    items: recordIds,
-    size: FULLENRICH_MAX_CONTACTS_PER_REQUEST,
-  });
+  const { recordIds } = requestResult;
 
   await enqueuePacedJobs({
     logicFunctionUniversalIdentifier:
       ENRICH_BATCH_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
-    payloads: batches.flatMap((batch) =>
-      ENRICHMENT_REQUEST_TYPES.map((requestType): EnrichBatchJobPayload => ({
+    jobs: chunk({
+      items: recordIds,
+      size: FULLENRICH_MAX_CONTACTS_PER_REQUEST,
+    }).map((batch) => {
+      const payload: EnrichBatchJobPayload = {
         recordIds: batch,
-        requestType,
+        requestType: 'contact-enrichment',
         attempt: 1,
-      })),
-    ),
+      };
+
+      return { payload };
+    }),
     limiter: FULLENRICH_BULK_REQUEST_LIMITER,
   });
 
@@ -66,7 +56,7 @@ export default defineLogicFunction({
   universalIdentifier: '6b54dcc0-17a1-47c5-a746-dce5158f8c0e',
   name: 'enrich',
   description:
-    'Splits the selected people into batches and enqueues their FullEnrich requests as background jobs',
+    'Splits the selected people into batches and enqueues a FullEnrich request per batch',
   timeoutSeconds: 30,
   handler,
   httpRouteTriggerSettings: {
